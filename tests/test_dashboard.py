@@ -663,6 +663,11 @@ def test_dashboard_renders_every_view_against_live_api(
         at.run()
         assert not at.exception, str(at.exception)
 
+    open_view("Project video")
+    assert not any(
+        "video was not found" in warning.value for warning in at.warning
+    )
+
     open_view("Providers")
     assert at.dataframe
     check = next(

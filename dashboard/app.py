@@ -25,10 +25,13 @@ from dashboard.models import (
     MonitoringReport,
     ProviderPerformanceSummary,
 )
+from dashboard.video_player import PROJECT_VIDEO, render_video_player
 
 WINDOWS = ("15m", "1h", "6h", "24h", "7d", "30d")
+VIDEO_VIEW = "Project video"
 VIEWS = (
     "Overview",
+    VIDEO_VIEW,
     "Providers",
     "Requests",
     "Model versions",
@@ -513,6 +516,26 @@ def _render_metrics(client: ApiClient) -> None:
             st.code(text, language="text", wrap_lines=True)
 
 
+def _render_video() -> None:
+    """Project walkthrough video in a custom player (no API calls needed)."""
+    shown = render_video_player(
+        PROJECT_VIDEO,
+        title="Resilient AI Adapter",
+        subtitle="Project walkthrough",
+    )
+    if not shown:
+        st.warning(
+            "The project video was not found. Expected it at "
+            f"dashboard/Assets/{PROJECT_VIDEO.name}."
+        )
+        return
+    st.caption(
+        "Shortcuts (click the video first): Space play/pause · "
+        "Left/Right skip 5 s · Up/Down volume · M mute · F fullscreen · "
+        "0-9 jump to 0-90%."
+    )
+
+
 def _configure_sidebar() -> tuple[DashboardSettings, str]:
     try:
         environment_settings = load_dashboard_settings()
@@ -574,6 +597,11 @@ def main() -> None:
         "report text, API keys, and credentials are never displayed."
     )
     settings, view = _configure_sidebar()
+
+    # The video is local, so it plays even when the API is down.
+    if view == VIDEO_VIEW:
+        _render_video()
+        return
 
     client = ApiClient(settings)
     try:
