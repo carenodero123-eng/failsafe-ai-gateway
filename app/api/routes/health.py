@@ -13,6 +13,34 @@ from app.core.config import Settings
 router = APIRouter(tags=["health"])
 
 
+@router.get("/", summary="Service overview", include_in_schema=False)
+async def service_overview(request: Request) -> dict[str, object]:
+    """Public landing response, so the bare address does not look broken.
+
+    It names the service and lists its entry points. It reveals nothing a
+    caller could not learn from the health probes, and the business
+    endpoints it lists still require an API key.
+    """
+
+    settings: Settings = request.app.state.settings
+    prefix = settings.api_prefix
+    return {
+        "service": settings.app_name,
+        "version": settings.app_version,
+        "description": (
+            "Middleware between applications and AI providers: one stable API "
+            "with timeouts, retries, circuit breaking, fallback, budget control "
+            "and validated output."
+        ),
+        "status": {"live": "/health/live", "ready": "/health/ready"},
+        "endpoints": {
+            "generate": f"POST {prefix}/generate (API key required)",
+            "helpdesk_summarize": f"POST {prefix}/helpdesk/summarize (API key required)",
+        },
+        "docs": None if settings.is_production else "/docs",
+    }
+
+
 @router.get("/health/live", response_model=HealthResponse, summary="Liveness probe")
 async def liveness(request: Request) -> HealthResponse:
     settings: Settings = request.app.state.settings

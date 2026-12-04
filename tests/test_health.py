@@ -71,3 +71,14 @@ async def test_health_over_async_asgi_transport(app) -> None:
 
     assert response.status_code == 200
     assert response.json()["status"] == "ready"
+
+
+def test_root_describes_the_service_without_needing_a_key(client) -> None:
+    response = client.get("/")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["service"] == "AI Adapter"
+    assert body["status"] == {"live": "/health/live", "ready": "/health/ready"}
+    assert "API key required" in body["endpoints"]["generate"]
+    assert body["docs"] == "/docs"
