@@ -38,6 +38,25 @@ No Render and no installation: GitHub starts a private cloud computer in the bro
 - Logs: `/tmp/gateway.log`, `/tmp/console.log`, `/tmp/helpdesk.log`. To restart everything: `bash .devcontainer/start.sh`.
 - Personal GitHub accounts get a free monthly allowance (about 60 hours on the smallest machine). Stop the Codespace when finished.
 
+### Console on Streamlit Community Cloud
+
+The console can also be hosted on [Streamlit Community Cloud](https://share.streamlit.io), talking to the gateway on Render:
+
+1. **Create app → Deploy a public app from GitHub**: repository `carenodero123-eng/failsafe-ai-gateway`, branch `main`, main file `dashboard/app.py`.
+2. **Advanced settings → Python version**: 3.13 or newer. Packages come from `requirements.txt` (console only).
+3. **Advanced settings → Secrets** (root-level secrets become environment variables):
+
+   ```toml
+   DASHBOARD_API_BASE_URL = "https://failsafe-gateway-api.onrender.com"
+   DASHBOARD_ADMIN_API_KEY = "copy SECURITY_ADMIN_API_KEYS from the Render API service"
+   DASHBOARD_PASSWORD = "choose a password (8+ characters)"
+   DASHBOARD_REQUIRE_PASSWORD = "true"
+   DASHBOARD_LOCAL_TESTS = "false"
+   DASHBOARD_REQUEST_TIMEOUT_SECONDS = "60"
+   ```
+
+The gateway itself (FastAPI) cannot run on Streamlit Cloud, which only hosts Streamlit apps; it stays on Render.
+
 ### Deploying your own copy
 
 1. In Render choose **New → Blueprint**, select this repository, branch `main`, Blueprint path `render.yaml`.

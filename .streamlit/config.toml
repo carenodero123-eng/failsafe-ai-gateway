@@ -1,6 +1,6 @@
 [server]
-address = "127.0.0.1"
-port = 8501
+# Address and port are set by whatever starts the console (local scripts bind
+# to 127.0.0.1; Docker, Codespaces and Streamlit Cloud choose their own).
 headless = true
 enableCORS = true
 enableXsrfProtection = true

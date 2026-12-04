@@ -14,18 +14,25 @@ renders from ``dashboard/views/``.
 
 from __future__ import annotations
 
+import sys
 from dataclasses import replace
 from pathlib import Path
 
-import streamlit as st
+# Hosts that run this file directly (Streamlit Community Cloud) do not install
+# the project, so make the ``dashboard`` package importable from the repo root.
+_ROOT = str(Path(__file__).resolve().parent.parent)
+if _ROOT not in sys.path:
+    sys.path.insert(0, _ROOT)
 
-from dashboard import ui
-from dashboard.access import (
+import streamlit as st  # noqa: E402
+
+from dashboard import ui  # noqa: E402
+from dashboard.access import (  # noqa: E402
     AccessConfigurationError,
     configured_password,
     password_matches,
 )
-from dashboard.config import (
+from dashboard.config import (  # noqa: E402
     DashboardConfigurationError,
     DashboardSettings,
     load_dashboard_settings,
