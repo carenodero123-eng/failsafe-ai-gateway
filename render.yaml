@@ -1,0 +1,99 @@
+# Render Blueprint: deploys the API, the dashboard and a PostgreSQL database.
+# In Render: New > Blueprint > pick this repository. Render reads this file.
+# Free instances sleep after ~15 minutes idle; the first request wakes them
+# (about 30-60 seconds).
+
+databases:
+  - name: ai-adapter-db
+    plan: free
+    databaseName: ai_adapter
+    user: adapter
+
+services:
+  - type: web
+    name: ai-adapter-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health/ready
+    autoDeploy: true
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: ENVIRONMENT
+        value: production
+      - key: DEBUG
+        value: "false"
+      - key: LOG_LEVEL
+        value: INFO
+      - key: LOG_FORMAT
+        value: json
+      - key: API_PREFIX
+        value: /api/v1
+      - key: DEFAULT_PROVIDER
+        value: fake
+      - key: RELIABILITY_FALLBACK_PROVIDER
+        value: fake
+      - key: MODEL_VERSION_MANIFEST
+        value: config/model_versions.json
+      - key: DATABASE_ENABLED
+        value: "true"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: ai-adapter-db
+          property: connectionString
+      - key: DATABASE_AUTO_CREATE
+        value: "false"
+      - key: DATABASE_ECHO
+        value: "false"
+      - key: RUN_MIGRATIONS
+        value: "true"
+      - key: SECURITY_REQUIRE_AUTH
+        value: "true"
+      - key: SECURITY_API_KEYS
+        generateValue: true
+      - key: SECURITY_ADMIN_API_KEYS
+        generateValue: true
+      # Optional: paste a key in the Render dashboard to enable the real
+      # OpenAI-compatible provider. Leave blank to run on the fake provider.
+      - key: OPENAI_API_KEY
+        sync: false
+
+  - type: web
+    name: ai-adapter-dashboard
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    dockerCommand: >-
+      streamlit run dashboard/app.py
+      --server.address=0.0.0.0
+      --server.port=8501
+      --server.headless=true
+      --browser.gatherUsageStats=false
+    healthCheckPath: /_stcore/health
+    autoDeploy: true
+    envVars:
+      - key: PORT
+        value: "8501"
+      - key: HOME
+        value: /tmp
+      # The image's entrypoint runs migrations; only the API should do that.
+      - key: RUN_MIGRATIONS
+        value: "false"
+      # Public URL of the API service. Render asks for it on first deploy:
+      # enter https://ai-adapter-api.onrender.com (or the URL Render shows).
+      - key: DASHBOARD_API_BASE_URL
+        sync: false
+      - key: DASHBOARD_API_PREFIX
+        value: /api/v1
+      - key: DASHBOARD_ADMIN_API_KEY
+        fromService:
+          type: web
+          name: ai-adapter-api
+          envVarKey: SECURITY_ADMIN_API_KEYS
+      - key: DASHBOARD_REQUEST_TIMEOUT_SECONDS
+        value: "60"
+      - key: DASHBOARD_TRUST_ENV
+        value: "false"
