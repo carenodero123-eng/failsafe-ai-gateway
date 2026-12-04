@@ -139,7 +139,7 @@ def test_compose_persists_postgres_in_a_named_volume_without_exposing_it() -> No
     assert "ports:" not in _service("db")
 
 
-def test_dockerignore_excludes_secrets_state_and_development_trees() -> None:
+def test_dockerignore_excludes_secrets_state_and_private_files() -> None:
     ignored = DOCKERIGNORE.splitlines()
     for entry in (
         ".env",
@@ -147,14 +147,22 @@ def test_dockerignore_excludes_secrets_state_and_development_trees() -> None:
         ".venv",
         "data",
         "docs",
-        "tests",
-        "scripts/*",
-        "!scripts/docker-entrypoint.sh",
+        "report",
+        ".claude",
         ".git",
     ):
         assert entry in ignored
-    for kept in ("app", "dashboard", "config", "alembic"):
+    for kept in ("app", "dashboard", "config", "alembic", "tests", "servicedesk"):
         assert kept not in ignored
+
+
+def test_api_image_copies_only_runtime_folders_never_tests() -> None:
+    copies = [
+        line.strip() for line in DOCKERFILE.splitlines() if line.strip().startswith("COPY ")
+    ]
+    assert copies
+    assert not any("tests" in line for line in copies)
+    assert not any(line.split()[-2:] == [".", "."] for line in copies)
 
 
 def test_env_docker_example_documents_required_values_without_secrets() -> None:

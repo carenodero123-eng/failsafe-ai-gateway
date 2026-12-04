@@ -19,6 +19,11 @@ from pathlib import Path
 import streamlit as st
 
 from dashboard import __version__, ui
+from dashboard.access import (
+    AccessConfigurationError,
+    configured_password,
+    password_matches,
+)
 from dashboard.config import (
     DashboardConfigurationError,
     DashboardSettings,
@@ -66,15 +71,20 @@ def _configure_sidebar() -> DashboardSettings:
         st.sidebar.error(str(error))
         st.stop()
     with st.sidebar.expander("Connection", expanded=False):
-        base_url = st.text_input(
-            "API base URL",
-            value=environment_settings.api_base_url,
-            key="api_base_url",
-        )
         key_input: str | None = None
         if environment_settings.admin_api_key is not None:
+            # The address is fixed when the server supplies the admin key:
+            # otherwise a visitor could point the console at their own host
+            # and receive the key in the Authorization header.
+            base_url = environment_settings.api_base_url
+            st.caption(f"API: {base_url}")
             st.caption("Admin key loaded from DASHBOARD_ADMIN_API_KEY.")
         else:
+            base_url = st.text_input(
+                "API base URL",
+                value=environment_settings.api_base_url,
+                key="api_base_url",
+            )
             key_input = st.text_input(
                 "Admin API key",
                 type="password",
@@ -127,6 +137,28 @@ def _render_status(status: ui.ApiStatus) -> None:
             st.warning(f"The API is not ready ({checks}).")
 
 
+def _signed_in() -> bool:
+    """Show the sign-in screen when DASHBOARD_PASSWORD is set."""
+
+    try:
+        password = configured_password()
+    except AccessConfigurationError as error:
+        st.error(str(error))
+        return False
+    if password is None or st.session_state.get("console_authenticated"):
+        return True
+    st.markdown("## :material/shield: FailSafe AI Gateway")
+    st.caption("Operations console · please sign in")
+    with st.form("console_login"):
+        given = st.text_input("Password", type="password")
+        if st.form_submit_button("Sign in", type="primary"):
+            if password_matches(given, password):
+                st.session_state["console_authenticated"] = True
+                st.rerun()
+            st.error("Wrong password.")
+    return False
+
+
 def main() -> None:
     st.set_page_config(
         page_title="FailSafe AI Gateway Operations",
@@ -134,6 +166,8 @@ def main() -> None:
         layout="wide",
     )
     ui.inject_css()
+    if not _signed_in():
+        st.stop()
     navigation = st.navigation(
         {
             section: [_page(*entry[:3], default=entry[3]) for entry in entries]

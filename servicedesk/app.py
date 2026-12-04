@@ -12,6 +12,7 @@ provider owns the intelligence. That split is the point of this example.
 
 from __future__ import annotations
 
+import hmac
 import html
 import json
 import os
@@ -19,13 +20,22 @@ import os
 import streamlit as st
 
 from servicedesk import __version__
-from servicedesk.gateway import GatewayClient, GatewayError
+from servicedesk.gateway import GatewayClient, GatewayError, with_default_scheme
 from servicedesk.store import CATEGORIES, NOT_SUMMARISED, PRIORITIES, STATUSES, TicketStore
 
-GATEWAY_URL = os.environ.get("SERVICEDESK_GATEWAY_URL", "http://127.0.0.1:8000").strip()
+GATEWAY_URL = with_default_scheme(
+    os.environ.get("SERVICEDESK_GATEWAY_URL", "http://127.0.0.1:8000")
+)
 GATEWAY_KEY = os.environ.get("SERVICEDESK_API_KEY", "").strip() or None
 PREFERRED_PROVIDER = os.environ.get("SERVICEDESK_PROVIDER", "").strip() or None
 APP_PASSWORD = os.environ.get("SERVICEDESK_PASSWORD", "").strip()
+# Hosted copies set this so a forgotten password fails closed, not open.
+REQUIRE_PASSWORD = os.environ.get("SERVICEDESK_REQUIRE_PASSWORD", "false").strip().lower() in {
+    "1",
+    "true",
+    "yes",
+    "on",
+}
 
 PROVIDER_CHOICES = {
     "Gateway default": None,
@@ -395,6 +405,9 @@ def render_how(provider: str | None) -> None:
 def _login() -> bool:
     """Optional password screen (set SERVICEDESK_PASSWORD when hosted online)."""
 
+    if not APP_PASSWORD and REQUIRE_PASSWORD:
+        st.error("SERVICEDESK_PASSWORD must be set: this deployment requires a password.")
+        return False
     if not APP_PASSWORD or st.session_state.get("fd_authenticated"):
         return True
     st.markdown(
@@ -404,7 +417,7 @@ def _login() -> bool:
     with st.form("fd_login"):
         password = st.text_input("Password", type="password")
         if st.form_submit_button("Sign in", type="primary"):
-            if password == APP_PASSWORD:
+            if hmac.compare_digest(password.encode("utf-8"), APP_PASSWORD.encode("utf-8")):
                 st.session_state["fd_authenticated"] = True
                 st.rerun()
             st.error("Wrong password.")

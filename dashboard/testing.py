@@ -36,7 +36,24 @@ from typing import Literal
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 RUN_HISTORY_LIMIT = 200
 OUTPUT_LINE_LIMIT = 400
-STEP_TIMEOUT_SECONDS = 600
+
+
+def _step_timeout(default: float = 600.0) -> float:
+    """Seconds one test step may run (``DASHBOARD_STEP_TIMEOUT_SECONDS``).
+
+    Small hosted instances (Render's free plan has a tenth of a CPU) need
+    longer than a laptop to run the full suite.
+    """
+
+    raw = os.environ.get("DASHBOARD_STEP_TIMEOUT_SECONDS", "").strip()
+    try:
+        value = float(raw) if raw else default
+    except ValueError:
+        return default
+    return value if 0 < value <= 7200 else default
+
+
+STEP_TIMEOUT_SECONDS = _step_timeout()
 
 Outcome = Literal["passed", "failed", "skipped", "error"]
 

@@ -17,6 +17,18 @@ import httpx
 from servicedesk import __version__
 
 SUMMARIZE_PATH = "/api/v1/helpdesk/summarize"
+
+
+def with_default_scheme(value: str) -> str:
+    """Turn a bare host such as ``api.onrender.com`` into an HTTPS URL.
+
+    Render passes one service another's public host name without a scheme.
+    """
+
+    raw = value.strip()
+    if raw and "://" not in raw:
+        return f"https://{raw}"
+    return raw
 TICKET_FIELDS = ("category", "priority", "affected_system", "summary", "suggested_action")
 
 

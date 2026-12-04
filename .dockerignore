@@ -1,6 +1,11 @@
-# Version control and hosted CI
+# The API image copies only named folders (see Dockerfile), so it never
+# contains tests. The hosted console image (deploy/dashboard.Dockerfile)
+# copies the whole context so its test lab can run the suites, which read
+# tests/, scripts/, .github/ and the deployment files. Everything below is
+# kept out of every image.
+
+# Version control
 .git
-.github
 
 # Local environments and caches
 .venv
@@ -15,22 +20,26 @@ __pycache__
 .coverage
 .coverage.*
 htmlcov
+.vscode
+.idea
+.claude
 
 # Secrets and local configuration
 .env
 .env.*
 !.env.docker.example
+.env.docker
 
 # Local data, artifacts, and documentation
 data
 artifacts
 logs
 docs
+*.log
 
-# Development-only trees
-tests
-scripts/*
-!scripts/docker-entrypoint.sh
+# Private coursework (never committed, never shipped)
+report
 
-# Container orchestration files are not image content
-compose.yaml
+# Local Windows helpers that are not image content
+/*.ps1
+execution.md

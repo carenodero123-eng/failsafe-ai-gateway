@@ -123,13 +123,28 @@ class DashboardSettings:
         return f"{self.api_base_url}{path}"
 
 
+def with_default_scheme(value: str) -> str:
+    """Turn a bare host such as ``api.onrender.com`` into an HTTPS origin.
+
+    Render hands one service another's public host name without a scheme;
+    anything that already has a scheme is returned unchanged.
+    """
+
+    raw = value.strip()
+    if raw and "://" not in raw:
+        return f"https://{raw}"
+    return raw
+
+
 def load_dashboard_settings(
     environ: Mapping[str, str] | None = None,
 ) -> DashboardSettings:
     """Load dashboard settings without reading application settings."""
 
     source = os.environ if environ is None else environ
-    base_url = source.get("DASHBOARD_API_BASE_URL", "http://127.0.0.1:8000")
+    base_url = with_default_scheme(
+        source.get("DASHBOARD_API_BASE_URL", "http://127.0.0.1:8000")
+    )
     prefix = source.get("DASHBOARD_API_PREFIX", "/api/v1")
     timeout_raw = source.get("DASHBOARD_REQUEST_TIMEOUT_SECONDS", "10")
     try:

@@ -14,7 +14,6 @@ import base64
 from pathlib import Path
 
 import streamlit as st
-import streamlit.components.v1 as components
 
 ASSETS_DIR = Path(__file__).resolve().parent / "Assets"
 PROJECT_VIDEO = ASSETS_DIR / "resilient_ai_adapter_sound.mp4"
@@ -43,7 +42,9 @@ def render_video_player(
         .replace("__SUBTITLE__", _escape(subtitle))
         .replace("__VIDEO_B64__", payload)
     )
-    components.html(html, height=height)
+    # The template is this project's own player; only escaped titles are
+    # substituted into it, so it is trusted HTML.
+    st.iframe(html, height=height)
     return True
 
 
