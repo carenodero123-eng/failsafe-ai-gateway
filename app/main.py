@@ -19,6 +19,7 @@ from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging
 from app.database.factory import build_database, build_request_log_service
 from app.helpdesk.factory import build_helpdesk_service
+from app.helpdesk.simulation import simulated_helpdesk_reply
 from app.model_catalog.errors import ModelCatalogConfigurationError
 from app.model_catalog.factory import build_model_catalog
 from app.monitoring.factory import build_metrics_collector, build_monitoring_service
@@ -26,6 +27,8 @@ from app.providers.factory import build_provider_registry
 from app.providers.registry import ProviderRegistry
 from app.reliability.factory import build_provider_router
 from app.reliability.router import ProviderRouter
+from app.runtime.control import RuntimeControl
+from app.runtime.models import ModelCatalogEditor
 from app.security.factory import build_rate_limiter, build_security_manager
 
 logger = logging.getLogger("app.lifecycle")
@@ -43,7 +46,14 @@ def create_app(
     configure_logging(settings)
 
     if registry is None:
-        registry = build_provider_registry(settings)
+        registry = build_provider_registry(
+            settings,
+            fake_responder=(
+                simulated_helpdesk_reply
+                if settings.fake_provider_structured_output
+                else None
+            ),
+        )
     elif settings.default_provider not in registry:
         raise ValueError(
             f"DEFAULT_PROVIDER '{settings.default_provider}' is not registered; "
@@ -177,6 +187,8 @@ def create_app(
     app.state.metrics_collector = metrics_collector
     app.state.monitoring_service = monitoring_service
     app.state.started_at = datetime.now(UTC)
+    app.state.runtime_control = RuntimeControl(app, settings)
+    app.state.model_editor = ModelCatalogEditor(app, model_catalog)
 
     app.add_middleware(
         CORSMiddleware,

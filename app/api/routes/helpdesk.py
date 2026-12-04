@@ -10,6 +10,8 @@ from fastapi import APIRouter, Request
 from app.api.deps import (
     AuthIdentityDep,
     HelpdeskServiceDep,
+    ModelCatalogDep,
+    RegistryDep,
     RequestLogServiceDep,
     SettingsDep,
 )
@@ -20,6 +22,7 @@ from app.api.errors import (
 )
 from app.api.schemas.helpdesk import HelpdeskRequest, HelpdeskSummaryResponse
 from app.database.records import RequestLogEntry, utc_now
+from app.model_catalog.policy import ensure_model_approved
 
 logger = logging.getLogger("app.api.helpdesk")
 
@@ -43,11 +46,14 @@ async def summarize_helpdesk_message(
     service: HelpdeskServiceDep,
     request_log: RequestLogServiceDep,
     settings: SettingsDep,
+    catalog: ModelCatalogDep,
+    registry: RegistryDep,
 ) -> HelpdeskSummaryResponse:
     started = time.perf_counter()
     selected_provider = payload.provider or settings.default_provider
     request.state.selected_provider = selected_provider
     request.state.model = payload.model
+    ensure_model_approved(catalog, registry, selected_provider, payload.model)
     result = await service.summarize(
         message=payload.message,
         provider=payload.provider,

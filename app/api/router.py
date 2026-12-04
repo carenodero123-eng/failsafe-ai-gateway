@@ -9,6 +9,7 @@ from app.api.routes import (
     monitoring,
     providers,
     requests,
+    runtime,
     system,
 )
 
@@ -20,3 +21,4 @@ api_router.include_router(generation.router)
 api_router.include_router(helpdesk.router)
 api_router.include_router(requests.router)
 api_router.include_router(monitoring.router)
+api_router.include_router(runtime.router)

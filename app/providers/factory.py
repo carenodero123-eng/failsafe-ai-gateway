@@ -2,20 +2,31 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable, Sequence
+
 from app.core.config import Settings
 from app.providers.fake import FakeProvider
+from app.providers.faults import FaultSimulatorProvider
 from app.providers.openai import OpenAIProvider
 from app.providers.registry import ProviderRegistry
+from app.providers.schemas import ChatMessage
 
 
-def build_provider_registry(settings: Settings) -> ProviderRegistry:
+def build_provider_registry(
+    settings: Settings,
+    *,
+    fake_responder: Callable[[Sequence[ChatMessage]], str | None] | None = None,
+) -> ProviderRegistry:
     registry = ProviderRegistry()
     registry.register(
         FakeProvider(
             models=settings.fake_model_list,
             default_model=settings.fake_provider_default_model,
+            responder=fake_responder,
         )
     )
+    if settings.fault_simulator_enabled:
+        registry.register(FaultSimulatorProvider())
 
     api_key = settings.openai_api_key
     if api_key is not None:

@@ -48,6 +48,70 @@
       "status": "active",
       "released_on": "2026-11-14",
       "notes": "Groq-hosted GPT-OSS 20B reached through the OpenAI-compatible endpoint."
+    },
+    {
+      "provider": "faults",
+      "model": "timeout",
+      "version": "1.0.0",
+      "status": "active",
+      "released_on": "2026-12-04",
+      "notes": "Fault simulator (demonstrations only). Never answers in time; the gateway's per-attempt timeout fires."
+    },
+    {
+      "provider": "faults",
+      "model": "rate-limit",
+      "version": "1.0.0",
+      "status": "active",
+      "released_on": "2026-12-04",
+      "notes": "Fault simulator (demonstrations only). Answers HTTP 429 (too many requests); retryable."
+    },
+    {
+      "provider": "faults",
+      "model": "server-error",
+      "version": "1.0.0",
+      "status": "active",
+      "released_on": "2026-12-04",
+      "notes": "Fault simulator (demonstrations only). Answers HTTP 500; retryable."
+    },
+    {
+      "provider": "faults",
+      "model": "outage",
+      "version": "1.0.0",
+      "status": "active",
+      "released_on": "2026-12-04",
+      "notes": "Fault simulator (demonstrations only). Cannot be reached at all; retryable, and opens the circuit breaker."
+    },
+    {
+      "provider": "faults",
+      "model": "bad-output",
+      "version": "1.0.0",
+      "status": "active",
+      "released_on": "2026-12-04",
+      "notes": "Fault simulator (demonstrations only). Answers quickly but with text that is not the requested JSON."
+    },
+    {
+      "provider": "faults",
+      "model": "wrong-key",
+      "version": "1.0.0",
+      "status": "active",
+      "released_on": "2026-12-04",
+      "notes": "Fault simulator (demonstrations only). Rejects the API key (HTTP 401); not retryable."
+    },
+    {
+      "provider": "faults",
+      "model": "flaky",
+      "version": "1.0.0",
+      "status": "active",
+      "released_on": "2026-12-04",
+      "notes": "Fault simulator (demonstrations only). Fails every other call, so a single retry recovers."
+    },
+    {
+      "provider": "faults",
+      "model": "slow",
+      "version": "1.0.0",
+      "status": "active",
+      "released_on": "2026-12-04",
+      "notes": "Fault simulator (demonstrations only). Answers correctly after about two seconds."
     }
   ]
 }

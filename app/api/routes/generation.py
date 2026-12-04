@@ -10,7 +10,9 @@ from fastapi import APIRouter, Request
 from app.api.deps import (
     AuthIdentityDep,
     BudgetManagerDep,
+    ModelCatalogDep,
     ProviderRouterDep,
+    RegistryDep,
     RequestLogServiceDep,
     SettingsDep,
 )
@@ -21,6 +23,7 @@ from app.api.errors import (
 )
 from app.api.schemas.generation import GenerateRequest, GenerateResponse
 from app.database.records import RequestLogEntry, utc_now
+from app.model_catalog.policy import ensure_model_approved
 
 logger = logging.getLogger("app.api.generation")
 
@@ -45,11 +48,14 @@ async def generate(
     budget_manager: BudgetManagerDep,
     request_log: RequestLogServiceDep,
     settings: SettingsDep,
+    catalog: ModelCatalogDep,
+    registry: RegistryDep,
 ) -> GenerateResponse:
     started = time.perf_counter()
     selected_provider = payload.provider or settings.default_provider
     request.state.selected_provider = selected_provider
     request.state.model = payload.model
+    ensure_model_approved(catalog, registry, selected_provider, payload.model)
     route = await provider_router.generate(
         selected_provider=selected_provider,
         model=payload.model,

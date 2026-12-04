@@ -25,3 +25,25 @@ class ModelVersionList(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     models: list[ModelVersionItem]
+
+
+class ModelVersionCreate(BaseModel):
+    """Approve a model: add it to the list while the gateway runs."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    provider: str = Field(min_length=1, max_length=32)
+    model: str = Field(min_length=1, max_length=100)
+    version: str = Field(min_length=1, max_length=64)
+    status: ModelStatus = "active"
+    notes: str | None = Field(default=None, max_length=240)
+
+
+class ModelVersionChange(BaseModel):
+    """Change a listed model's version, status or notes."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    version: str | None = Field(default=None, min_length=1, max_length=64)
+    status: ModelStatus | None = None
+    notes: str | None = Field(default=None, max_length=240)

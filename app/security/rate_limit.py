@@ -46,6 +46,24 @@ class RateLimiter:
     def enabled(self) -> bool:
         return self._max_requests > 0
 
+    @property
+    def max_requests(self) -> int:
+        return self._max_requests
+
+    @property
+    def window_seconds(self) -> float:
+        return self._window_seconds
+
+    def set_limit(self, *, max_requests: int, window_seconds: float) -> None:
+        """Change the limit while running; counts in open windows are kept."""
+
+        if max_requests < 0:
+            raise ValueError("max_requests must not be negative")
+        if window_seconds <= 0:
+            raise ValueError("window_seconds must be greater than zero")
+        self._max_requests = max_requests
+        self._window_seconds = window_seconds
+
     async def check(self, key: str) -> RateLimitDecision | None:
         if not self.enabled:
             return None

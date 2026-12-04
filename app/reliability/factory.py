@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 from app.core.config import Settings
 from app.providers.registry import ProviderRegistry
-from app.reliability.circuit_breaker import CircuitBreakerConfig
+from app.reliability.circuit_breaker import CircuitBreaker, CircuitBreakerConfig
 from app.reliability.retry import RetryManager, RetryPolicy
 from app.reliability.router import AttemptBudget, ProviderRouter
 from app.reliability.timeout import TimeoutManager
@@ -15,6 +17,7 @@ def build_provider_router(
     registry: ProviderRegistry,
     *,
     budget: AttemptBudget | None = None,
+    breakers: Mapping[str, CircuitBreaker] | None = None,
 ) -> ProviderRouter:
     return ProviderRouter(
         registry,
@@ -34,4 +37,5 @@ def build_provider_router(
             recovery_timeout_seconds=settings.reliability_circuit_recovery_seconds,
         ),
         budget=budget,
+        breakers=breakers,
     )

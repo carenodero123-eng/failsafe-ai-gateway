@@ -117,6 +117,12 @@ class ProviderRouter:
             )
 
     @property
+    def breakers(self) -> Mapping[str, CircuitBreaker]:
+        """Per-provider circuit breakers (shared when the router is rebuilt)."""
+
+        return dict(self._breakers)
+
+    @property
     def secondary_provider(self) -> str | None:
         return self._secondary_provider
 

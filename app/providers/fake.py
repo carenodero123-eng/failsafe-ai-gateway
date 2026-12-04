@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 from app.providers.base import AIProvider
 from app.providers.errors import ProviderInvalidRequestError
 from app.providers.schemas import (
+    ChatMessage,
     FinishReason,
     GenerationRequest,
     GenerationResult,
@@ -37,6 +38,7 @@ class FakeProvider(AIProvider):
         display_name: str = "Local Fake Provider",
         models: Sequence[str] | None = None,
         default_model: str | None = None,
+        responder: Callable[[Sequence[ChatMessage]], str | None] | None = None,
     ) -> None:
         normalized = tuple(
             dict.fromkeys(model.strip() for model in (models or ()) if model.strip())
@@ -54,6 +56,9 @@ class FakeProvider(AIProvider):
         self._display_name = display_name
         self._models = normalized
         self._default_model = resolved_default
+        # Optional stand-in for task-specific model behaviour (see
+        # app.helpdesk.simulation); None keeps the plain echo.
+        self._responder = responder
 
     @property
     def name(self) -> str:
@@ -90,10 +95,15 @@ class FakeProvider(AIProvider):
             )
 
         started = time.perf_counter()
-        content = f"[{self.name}:{request.model}] {user_messages[-1].content}"
+        scripted = self._responder(request.messages) if self._responder else None
+        content = (
+            scripted
+            if scripted is not None
+            else f"[{self.name}:{request.model}] {user_messages[-1].content}"
+        )
         finish_reason: FinishReason = "stop"
 
-        if request.max_tokens is not None:
+        if request.max_tokens is not None and scripted is None:
             words = content.split()
             if len(words) > request.max_tokens:
                 content = " ".join(words[: request.max_tokens])

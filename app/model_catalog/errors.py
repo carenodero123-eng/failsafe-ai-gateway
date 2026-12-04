@@ -18,3 +18,27 @@ class ModelCatalogUnavailableError(ApplicationError):
         super().__init__(
             "The model version catalog is not configured for this deployment."
         )
+
+
+class ModelNotApprovedError(ApplicationError):
+    """The requested model has no entry in the approved model list."""
+
+    code = "model_not_approved"
+    status_code = 400
+    retryable = False
+
+
+class ModelRetiredError(ApplicationError):
+    """The requested model is in the approved list but marked retired."""
+
+    code = "model_retired"
+    status_code = 400
+    retryable = False
+
+
+class ModelCatalogEditError(ApplicationError):
+    """An edit to the approved model list was refused."""
+
+    code = "model_catalog_edit_refused"
+    status_code = 400
+    retryable = False

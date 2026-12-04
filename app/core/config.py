@@ -76,6 +76,14 @@ class Settings(BaseSettings):
     default_provider: str = "fake"
     fake_provider_models: str = "fake-small,fake-large"
     fake_provider_default_model: str = "fake-small"
+    # When true, the offline provider answers help-desk requests with valid
+    # ticket JSON (a stand-in for a well-behaved model), so offline demos
+    # show the normal AI path and fallback only appears when something fails.
+    fake_provider_structured_output: bool = False
+    # When true, registers the "faults" provider whose models each simulate
+    # one provider failure (timeout, rate limit, outage, bad output ...), so
+    # retries, circuit breaking and fallback can be demonstrated live.
+    fault_simulator_enabled: bool = False
 
     openai_api_key: SecretStr | None = None
     openai_base_url: str = "https://api.openai.com/v1"

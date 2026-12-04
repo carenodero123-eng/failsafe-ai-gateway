@@ -86,6 +86,27 @@ class BudgetManager:
     def enforcement_enabled(self) -> bool:
         return self._enforce
 
+    @property
+    def limits(self) -> tuple[Decimal, Decimal, Decimal]:
+        """Per-request, daily and monthly limits in USD."""
+
+        return self._per_request_limit, self._daily_limit, self._monthly_limit
+
+    def set_limits(
+        self,
+        *,
+        per_request_limit_usd: Decimal,
+        daily_limit_usd: Decimal,
+        monthly_limit_usd: Decimal,
+    ) -> None:
+        """Change the limits while running; spend so far is kept."""
+
+        if per_request_limit_usd < 0 or daily_limit_usd < 0 or monthly_limit_usd < 0:
+            raise ValueError("budget limits must not be negative")
+        self._per_request_limit = per_request_limit_usd
+        self._daily_limit = daily_limit_usd
+        self._monthly_limit = monthly_limit_usd
+
     def rates_for(self, provider: str) -> PricingRates:
         return self._pricing.get(provider) or PricingRates.free()
 
