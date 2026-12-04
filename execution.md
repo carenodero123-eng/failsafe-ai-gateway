@@ -1,4 +1,4 @@
-# Execution Guide
+# Execution Guide: FailSafe AI Gateway
 
 Companion runbook to [README.md](README.md). It covers everything from a clean machine to a running API, dashboard, real-provider requests, tests, and the optional container stack.
 
@@ -215,13 +215,33 @@ Valid URL changes:
 
 If the script prints `Port 8501 is not available`, a previous dashboard is still running. See Step 12 before starting another one.
 
-Dashboard pages and what they show:
+Dashboard pages and what they show (sidebar groups). The dashboard opens on **Project overview**.
 
-- **Overview** - request counts, success/error rates, latency percentiles, tokens, cost, provider filters.
+**Start here**
+
+- **Project overview** - the project in plain words, how each part of the brief is covered, and the animation video.
+- **How it works** - architecture diagram and why the adapter is middleware.
+
+**Monitor**
+
+- **Live monitor** - request counts, accepted/error rates, latency percentiles, cost, provider filters and charts. Switch on **Live refresh** and the numbers update every 5 seconds.
+- **Requests** - persisted request history with filters, status badges and the provider path.
 - **Providers** - registered providers, configured models, health checks, circuit state.
-- **Requests** - persisted request history with filters and detail records.
 - **Model versions** - manifest entries and their status.
-- **Metrics** - bounded Prometheus text exposition.
+- **Prometheus metrics** - process counters and the bounded Prometheus text exposition.
+
+**Test lab** (replaces running tests from PowerShell)
+
+- **Feature tests** - fake provider, live provider, timeouts, retries, budget limit and deterministic fallback: a live check and the automated tests for each, or all at once.
+- **Playground** - send text-generation and fault-report requests to the fake or live provider and see the answer, route, latency, tokens and cost.
+- **Failure scenarios** - run one or all of 14 fault-injection scenarios (timeout, rate limit, bad JSON, model version change, circuit breaker…) with a plain-English explanation of each.
+- **Test suites** - run any pytest suite, including the local CI quality gate, with live progress, per-test results and a run history.
+- **Load test** - send a burst of parallel requests and see p50/p95/p99, throughput and rate-limit rejections.
+- **Live API checks** - 15 black-box checks of the running API; run them right before a demo.
+
+**Data**
+
+- **Stored data (Excel)** - where everything is stored, browsable tables, and an Excel workbook to download or save to `data\ai_adapter_results.xlsx`.
 
 ---
 
@@ -249,7 +269,7 @@ Expected fields: `provider: "fake"`, deterministic `content`, token usage, `prov
 ### Fault report
 
 ```powershell
-$report = "Machine: Conveyor 3`nFault: Bearing overheating during the night shift.`nTemperature: 92 C`nDowntime: 2 hours`nAction taken: Replaced the bearing and lubricated the shaft.`nSeverity: high"
+$report = "Machine: Server rack 2`nFault: Cooling fan failure caused overheating`nTemperature: 78 C`nDowntime: 45 minutes`nAction taken: Replaced the cooling fan and restarted the rack`nSeverity: high"
 
 $faultBody = @{
   provider = "fake"
@@ -415,7 +435,7 @@ Expected shape:
 ### 7.8 Real fault-report summarization
 
 ```powershell
-$report = "Machine: Conveyor 3`nFault: Bearing overheating during the night shift.`nTemperature: 92 C`nDowntime: 2 hours`nAction taken: Replaced the bearing and lubricated the shaft.`nSeverity: high"
+$report = "Machine: Server rack 2`nFault: Cooling fan failure caused overheating`nTemperature: 78 C`nDowntime: 45 minutes`nAction taken: Replaced the cooling fan and restarted the rack`nSeverity: high"
 
 $faultBody = @{
   provider = "openai"

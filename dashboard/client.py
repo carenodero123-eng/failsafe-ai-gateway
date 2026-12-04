@@ -1,8 +1,16 @@
-"""HTTP client for the AI Adapter admin API used by the dashboard."""
+"""HTTP client for the FailSafe AI Gateway API used by the dashboard.
+
+Monitoring views use the read-only admin ``GET`` endpoints. The test lab also
+sends requests to the two business endpoints (``/generate`` and
+``/fault-reports/summarize``) exactly as any client application would. The
+dashboard never calls an admin write operation: it cannot change providers,
+budgets, keys or configuration.
+"""
 
 from __future__ import annotations
 
 import re
+import time
 from typing import cast
 
 import httpx
@@ -20,8 +28,12 @@ from dashboard.models import (
     ReadinessStatus,
     RequestLogPage,
 )
+from dashboard.testing import Probe
 
 _PROVIDER = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
+_REQUEST_ID = re.compile(r"^[A-Za-z0-9._-]{8,64}$")
+_KEPT_HEADERS = ("x-request-id", "x-ratelimit-limit", "x-ratelimit-remaining", "retry-after")
+_WRITE_PATHS = frozenset({"/generate", "/fault-reports/summarize"})
 _CODE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]+")
 _RETRYABLE_STATUS = frozenset({429, 502, 503, 504})
@@ -50,12 +62,12 @@ class DashboardApiError(Exception):
 
 def _safe_message(value: str) -> str:
     text = " ".join(_CONTROL.sub(" ", value).split())
-    return text[:300] or "The AI Adapter API returned an error."
+    return text[:300] or "The FailSafe AI Gateway API returned an error."
 
 
 def _response_error(response: httpx.Response) -> DashboardApiError:
     code = "http_error"
-    message = f"AI Adapter API returned HTTP {response.status_code}."
+    message = f"FailSafe AI Gateway API returned HTTP {response.status_code}."
     retryable = response.status_code in _RETRYABLE_STATUS
     try:
         payload = response.json()
@@ -82,7 +94,7 @@ def _response_error(response: httpx.Response) -> DashboardApiError:
 def _invalid_response() -> DashboardApiError:
     return DashboardApiError(
         "invalid_response",
-        "The AI Adapter API returned an unexpected response.",
+        "The FailSafe AI Gateway API returned an unexpected response.",
     )
 
 
@@ -158,14 +170,14 @@ class ApiClient:
         except httpx.TimeoutException:
             raise DashboardApiError(
                 "api_timeout",
-                "The AI Adapter API did not respond within "
+                "The FailSafe AI Gateway API did not respond within "
                 f"{self._settings.request_timeout_seconds:g} seconds.",
                 retryable=True,
             ) from None
         except httpx.HTTPError:
             raise DashboardApiError(
                 "api_unreachable",
-                "Could not reach the AI Adapter API. Check the base URL and "
+                "Could not reach the FailSafe AI Gateway API. Check the base URL and "
                 "that the service is running.",
                 retryable=True,
             ) from None
@@ -275,3 +287,127 @@ class ApiClient:
         if provider is not None:
             params["provider"] = provider
         return _model(RequestLogPage, self._get("/requests", params=params))
+
+    def operational_settings(self) -> dict[str, object]:
+        """Non-secret timeouts, retries, fallback, budget and rate limit."""
+
+        payload = self._get("/system/settings")
+        if not isinstance(payload, dict) or not isinstance(payload.get("budget"), dict):
+            raise _invalid_response()
+        return payload
+
+    # ------------------------------------------------------------------
+    # Test lab: raw calls that report any status instead of raising.
+    # ------------------------------------------------------------------
+
+    def probe(
+        self,
+        method: str,
+        path: str,
+        *,
+        json: object | None = None,
+        params: dict[str, object] | None = None,
+        origin: bool = False,
+        auth: bool = True,
+        headers: dict[str, str] | None = None,
+        text: bool = False,
+    ) -> Probe:
+        """Send one request and return its status, body and timing.
+
+        Only ``GET`` and the two business ``POST`` endpoints are allowed, and
+        the only extra header accepted is a validated ``X-Request-ID``.
+        """
+
+        if method not in {"GET", "POST"} or (method == "POST" and path not in _WRITE_PATHS):
+            raise _invalid_filter("This request is not allowed from the dashboard.")
+        try:
+            url = (
+                self._settings.origin_url(path)
+                if origin
+                else self._settings.api_url(path)
+            )
+        except DashboardConfigurationError:
+            raise _invalid_filter("The dashboard API path is invalid.") from None
+        request_headers = self._headers(auth=auth, text=text)
+        for name, value in (headers or {}).items():
+            if name.lower() != "x-request-id" or not _REQUEST_ID.fullmatch(value):
+                raise _invalid_filter("Only a valid X-Request-ID header may be added.")
+            request_headers["X-Request-ID"] = value
+        started = time.perf_counter()
+        try:
+            response = self._client.request(
+                method,
+                url,
+                json=json,
+                params=params,
+                headers=request_headers,
+            )
+        except httpx.TimeoutException:
+            raise DashboardApiError(
+                "api_timeout",
+                "The FailSafe AI Gateway API did not respond within "
+                f"{self._settings.request_timeout_seconds:g} seconds.",
+                retryable=True,
+            ) from None
+        except httpx.HTTPError:
+            raise DashboardApiError(
+                "api_unreachable",
+                "Could not reach the FailSafe AI Gateway API. Check the base URL and "
+                "that the service is running.",
+                retryable=True,
+            ) from None
+        elapsed_ms = (time.perf_counter() - started) * 1000
+        body = response.text[:MAX_METRICS_CHARS]
+        payload: object = None
+        if "json" in response.headers.get("content-type", ""):
+            try:
+                payload = response.json()
+            except ValueError:
+                payload = None
+        kept = {
+            name: response.headers[name][:128]
+            for name in _KEPT_HEADERS
+            if name in response.headers
+        }
+        return Probe(response.status_code, payload, body, elapsed_ms, kept)
+
+    def generate(
+        self,
+        prompt: str,
+        *,
+        provider: str | None = None,
+        model: str | None = None,
+        temperature: float = 0.0,
+        max_tokens: int | None = None,
+        system: str | None = None,
+    ) -> Probe:
+        if provider is not None and not _PROVIDER.fullmatch(provider):
+            raise _invalid_filter("The provider name is invalid.")
+        messages = []
+        if system:
+            messages.append({"role": "system", "content": system})
+        messages.append({"role": "user", "content": prompt})
+        body: dict[str, object] = {"messages": messages, "temperature": temperature}
+        if provider:
+            body["provider"] = provider
+        if model:
+            body["model"] = model
+        if max_tokens:
+            body["max_tokens"] = max_tokens
+        return self.probe("POST", "/generate", json=body)
+
+    def summarize_fault(
+        self,
+        report: str,
+        *,
+        provider: str | None = None,
+        model: str | None = None,
+    ) -> Probe:
+        if provider is not None and not _PROVIDER.fullmatch(provider):
+            raise _invalid_filter("The provider name is invalid.")
+        body: dict[str, object] = {"report": report}
+        if provider:
+            body["provider"] = provider
+        if model:
+            body["model"] = model
+        return self.probe("POST", "/fault-reports/summarize", json=body)

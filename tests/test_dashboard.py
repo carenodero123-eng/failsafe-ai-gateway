@@ -636,10 +636,11 @@ def dashboard_api(tmp_path: Path) -> Iterator[str]:
 
 
 def test_dashboard_renders_every_view_against_live_api(
-    dashboard_api: str, monkeypatch: pytest.MonkeyPatch
+    dashboard_api: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     from streamlit.testing.v1 import AppTest
 
+    monkeypatch.setenv("DASHBOARD_DATA_DIR", str(tmp_path / "dashboard-data"))
     monkeypatch.setenv("DASHBOARD_API_BASE_URL", dashboard_api)
     monkeypatch.setenv("DASHBOARD_ADMIN_API_KEY", ADMIN_KEY)
     monkeypatch.setenv("DASHBOARD_REQUEST_TIMEOUT_SECONDS", "10")
@@ -649,26 +650,26 @@ def test_dashboard_renders_every_view_against_live_api(
     )
     at.run()
     assert not at.exception, str(at.exception)
-    overview_metrics = {metric.label: metric.value for metric in at.metric}
-    assert overview_metrics["Requests"] == "2"
-    assert overview_metrics["Accepted rate"] == "100.0%"
-
-    def open_view(name: str) -> None:
-        radio = next(
-            widget
-            for widget in at.radio
-            if widget.key == "dashboard_view"
-        )
-        radio.set_value(name)
-        at.run()
-        assert not at.exception, str(at.exception)
-
-    open_view("Project video")
+    # The dashboard opens on the project overview, with the video on it.
+    assert any("How the brief is covered" in item.value for item in at.markdown)
     assert not any(
         "video was not found" in warning.value for warning in at.warning
     )
 
-    open_view("Providers")
+    def open_view(page: str) -> None:
+        at.switch_page(f"screens/{page}.py")
+        at.run()
+        assert not at.exception, str(at.exception)
+
+    open_view("overview")
+    overview_metrics = {metric.label: metric.value for metric in at.metric}
+    assert overview_metrics["Requests"] == "2"
+    assert overview_metrics["Accepted rate"] == "100.0%"
+
+    open_view("how_it_works")
+    assert any("sits in between" in header.value for header in at.subheader)
+
+    open_view("providers")
     assert at.dataframe
     check = next(
         widget for widget in at.button if widget.key == "check_health"
@@ -679,17 +680,56 @@ def test_dashboard_renders_every_view_against_live_api(
     health_metrics = {metric.label: metric.value for metric in at.metric}
     assert health_metrics["Provider status"] == "healthy"
 
-    open_view("Requests")
+    open_view("request_history")
     assert at.dataframe
     assert any("Showing 1 to 2" in caption.value for caption in at.caption)
 
-    open_view("Model versions")
+    open_view("model_versions")
     assert at.dataframe
 
-    open_view("Prometheus metrics")
+    open_view("metrics")
     process_metrics = {metric.label: metric.value for metric in at.metric}
     assert process_metrics["Process requests"] == "2"
     assert process_metrics["Accepted results"] == "2"
+
+    # Test-lab pages render without running anything until a button is pressed.
+    for page in ("scenarios", "suites", "load_test"):
+        open_view(page)
+
+    open_view("playground")
+    next(widget for widget in at.button if widget.key == "pg_send").click()
+    at.run()
+    assert not at.exception, str(at.exception)
+    assert any("answered by" in message.value for message in at.success)
+
+    open_view("api_checks")
+    next(widget for widget in at.button if widget.key == "contracts_run").click()
+    at.run()
+    assert not at.exception, str(at.exception)
+    results = {metric.label: metric.value for metric in at.metric}
+    assert results["Failed"] == "0", [frame.value for frame in at.dataframe]
+    assert int(results["Passed"]) >= 12
+
+    # Live tests: this API has no live provider, so the page explains how to enable it.
+    open_view("live_tests")
+    assert any("Live mode is OFF" in item.value for item in at.error)
+
+    # Feature tests: every live check runs against the real API.
+    open_view("features")
+    next(widget for widget in at.button if widget.key == "feat_live_all").click()
+    at.run()
+    assert not at.exception, str(at.exception)
+    badges = " ".join(item.value for item in at.markdown)
+    for title in ("Fake provider", "Timeouts", "Retries", "Budget limit"):
+        assert title in badges
+    assert "Live: passed" in badges
+    assert "Live: failed" not in badges
+
+    # Stored data: request log visible and the Excel workbook offered.
+    open_view("stored_data")
+    stored = {metric.label: metric.value for metric in at.metric}
+    assert int(stored["Requests stored"].replace(",", "")) >= 2
+    assert int(stored["Live API checks"]) >= 1
 
 
 def test_dashboard_client_enforces_admin_boundary(dashboard_api: str) -> None:

@@ -86,7 +86,7 @@ Invoke-Api -Method POST -Path "/api/v1/generate" -Body @{
 # 4. The main use case: turn a messy fault report into structured fields.
 Write-Step "4" "Fault report summary (fake)" "Turns a free-text fault report into machine, fault, temperature, downtime, action, severity."
 Wait-Presenter
-$report = "Machine: Conveyor 3`nFault: Bearing overheating during the night shift.`nTemperature: 92 C`nDowntime: 2 hours`nAction taken: Replaced the bearing and lubricated the shaft.`nSeverity: high"
+$report = "Machine: Server rack 2`nFault: Cooling fan failure caused overheating`nTemperature: 78 C`nDowntime: 45 minutes`nAction taken: Replaced the cooling fan and restarted the rack`nSeverity: high"
 Invoke-Api -Method POST -Path "/api/v1/fault-reports/summarize" -Body @{
     provider = "fake"
     model    = $Model

@@ -11,3 +11,19 @@ toolbarMode = "minimal"
 
 [browser]
 gatherUsageStats = false
+
+[theme]
+base = "light"
+primaryColor = "#7C3AED"
+backgroundColor = "#F6F7FB"
+secondaryBackgroundColor = "#ECEFF8"
+textColor = "#1F2937"
+borderColor = "#DDE2EE"
+showWidgetBorder = true
+baseRadius = "medium"
+
+[theme.sidebar]
+backgroundColor = "#312E81"
+secondaryBackgroundColor = "#3F3A9E"
+textColor = "#EEF2FF"
+borderColor = "#4F46E5"

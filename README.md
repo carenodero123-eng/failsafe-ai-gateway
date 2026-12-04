@@ -1,6 +1,8 @@
-# AI Adapter
+# FailSafe AI Gateway
 
-A provider-independent, reliability-first AI adapter service built with Python 3.14 and FastAPI.
+A provider-independent, reliability-first gateway that sits between department applications and AI providers, built with Python 3.14 and FastAPI.
+
+> **Name:** the project is presented as **FailSafe AI Gateway** (it was first called *AI Adapter*). Code, package, folder and metric names (`app`, `ai-adapter`, `ai_adapter_*`) and the API's own `APP_NAME` keep the original name so nothing breaks.
 
 The finished system will route application requests across multiple AI providers with timeouts, bounded retries, circuit breaking, budget enforcement, deterministic fallback, fault-report summarization, regression testing, cost/latency monitoring, and a Streamlit operations dashboard.
 
@@ -49,17 +51,20 @@ The finished system will route application requests across multiple AI providers
 | Cost and latency reporting | Complete (K) | Admin-only windowed summary with bounded SQL aggregates over `request_logs` |
 | Performance evidence | Complete (K) | p50/p95/average latency, accepted/success/degraded/error rates, provider failure and fallback rates, cost per request and per accepted result |
 | Prometheus metrics | Complete (K) | Admin-only text exposition fed by a process-local collector with bounded labels |
-| Operations dashboard | Complete (L) | Separate read-only Streamlit process with five operational views over the admin API |
+| Operations console | Complete (L, extended) | Separate Streamlit process with a colourful light theme and grouped navigation: Start here (2 pages), Monitor (5), Test lab (6) and Data (1) |
 | Dashboard resilience | Complete (L) | HTTPS/loopback validation, bounded HTTP timeouts, sanitized errors, no redirects, no ambient proxy inheritance |
 | Dashboard data safety | Complete (L) | Boundary-validated API models, bounded metrics parsing, XSS-safe rendering, admin key held in process memory only |
-| Monitoring dashboard | Complete (L) | Overview, providers, requests, model versions, and Prometheus metrics views |
+| Monitoring dashboard | Complete (L) | Overview with optional 5-second live refresh and charts, requests, providers, model versions, and Prometheus metrics |
+| Browser test lab | Complete | Feature tests (fake, live, timeouts, retries, budget, fallback), playground requests, 14 failure scenarios, 11 pytest suites incl. a local CI gate, load testing, and 15 live API checks, all run from the dashboard |
+| Stored data and Excel export | Complete | Request log and every dashboard test result viewable in the browser and exported as one styled `.xlsx` workbook |
+| Operational settings API | Complete | Admin-only `GET /api/v1/system/settings`: timeouts, retries, circuit breaker, fallback, budget limits with today's spend, rate limit; no secrets |
 | Container images | Complete (M) | Multi-stage Dockerfile with shared non-root runtime and separate API/dashboard targets |
 | Container composition | Complete (M) | PostgreSQL, API, and dashboard services with health-gated startup and named persistence |
 | Deployment hardening | Complete (M) | Read-only root filesystems, dropped capabilities, no-new-privileges, init, loopback-only ports, internal database network |
 | Automated database migration | Complete (M) | API entrypoint runs `alembic upgrade head` with bounded retries before serving |
 | Deployment demonstration | Complete (M) | `scripts\demo.ps1` generates random local secrets, starts the stack, verifies it, and tears it down |
 | End-to-end verification | Complete (M) | HTTP verifier covers readiness, generation, fault extraction, error paths, auth, monitoring, metrics, history, models, and dashboard |
-| Tests | Complete | **340 passed, 1 skipped**, including 31 fault-matrix, 26 Stage I regression/model-version, 7 Stage J CI contract, 15 Stage K monitoring, 29 Stage L dashboard, and 16 Stage M deployment contract tests (15 passed, 1 conditional skip); the skipped test validates `docker compose config` when a Docker CLI is present |
+| Tests | Complete | **360 passed, 1 skipped**, including 31 fault-matrix, 26 Stage I regression/model-version, 7 Stage J CI contract, 15 Stage K monitoring, 29 dashboard UI/client, 18 dashboard test-lab, 2 operational-settings, and 16 Stage M deployment contract tests (15 passed, 1 conditional skip); the skipped test validates `docker compose config` when a Docker CLI is present |
 
 ### Deliberately not in Stages C–M
 
@@ -80,10 +85,10 @@ The finished system will route application requests across multiple AI providers
 - No production secret manager integration. Compose receives secrets through `.env.docker` or the shell; operators should inject them from Docker secrets, a vault, or the platform's secret store in production.
 - No image vulnerability scanning, SBOM generation, image signing, or base-image digest pinning policy. Those supply-chain controls belong to the image publishing pipeline.
 - No containerized E2E run is claimed on the implementation host. Docker is absent there; the end-to-end verifier was executed against natively started services, and deployment files are covered by contract tests plus a conditional Compose validation.
-- No Streamlit dashboard with write actions. Stage L is read-only: it never generates content, changes providers, edits budgets, or triggers fault injection.
+- No dashboard admin-write actions. The dashboard never changes providers, budgets, keys, or configuration. Its test lab only sends requests to the two business endpoints (`/generate`, `/fault-reports/summarize`) as any client would, and runs a fixed catalogue of local test commands; it cannot run arbitrary commands and never rewrites regression baselines. Fault injection still happens only inside the test suite, never in the running service.
 - No dashboard-side user accounts, sessions, or authorization service. The dashboard authenticates to the admin API with an operator-supplied admin key; roles, rate limiting, and audit remain server-side.
 - No dashboard credential persistence. The admin key is read from `DASHBOARD_ADMIN_API_KEY` by preference; a key entered in the sidebar lives only in the running Streamlit process memory and is never written to disk, URLs, logs, or browser storage.
-- No cached or background data collection. Each view fetches on demand through a bounded HTTP client; there is no scheduler, database access from the dashboard, or stored history beyond what the API returns.
+- No background data collection. Each view fetches on demand through a bounded HTTP client (the Overview can re-fetch every 5 seconds while live refresh is on); there is no scheduler or database access from the dashboard. The only file the dashboard writes is a summary of test-lab runs in `data/dashboard_test_runs.json` (git-ignored).
 - No Grafana, alerting, or metric retention stack (Stage K/L). The dashboard displays the API's Prometheus text and bounded summaries; scraping, storage, and alert rules belong to a deployment's monitoring platform.
 - No automated browser E2E suite. UI coverage uses Streamlit's headless `AppTest` against a local Uvicorn fixture; no Selenium/Playwright browser grid is part of the quality gate.
 - No time-series history endpoint. `/monitoring/summary` aggregates one UTC window on demand from `request_logs`.
@@ -476,35 +481,60 @@ RequestLogService.record(entry)
 - **Failure isolation.** The observer runs inside `RequestLogService` and its exceptions are logged as `request_log.metrics_failed` without changing the API response. Persistence failures remain best-effort as in Stage G.
 - **Safe unavailability.** With persistence disabled, `/monitoring/summary` returns `503 monitoring_unavailable`; `/monitoring/metrics` remains available. A database error or query timeout maps to the same safe `503` without exposing SQL or credentials.
 
-### Streamlit operations dashboard (Stage L)
+### Streamlit operations console and test lab (Stage L, extended)
 
-Stage L is a separate process. It has no database driver, provider SDK, or application settings; it only calls the admin API:
+The console is a separate process. It has no database driver, provider SDK, or application settings; it only calls the adapter's HTTP API:
 
 ```text
 Browser
   |
   v
 Streamlit process (dashboard/app.py, 127.0.0.1:8501)
-  |-- dashboard/config.py      DASHBOARD_* env, base-URL/prefix/timeout validation
+  |-- dashboard/app.py         page setup, sidebar connection, grouped navigation
+  |-- dashboard/screens/*.py   one small file per page (so each page is testable)
+  |-- dashboard/views/         monitor.py, lab.py, about.py page renderers
+  |-- dashboard/ui.py          theme CSS, headers, cards, shared API status
+  |-- dashboard/testing.py     test-lab engine: suites, scenarios, runner, load, checks
   |-- dashboard/client.py      httpx.Client, no redirects, no ambient proxy, bounded body
   |-- dashboard/models.py      dashboard-owned Pydantic response models (extra="ignore")
   `-- dashboard/metrics.py     bounded Prometheus text parser
         |
         v  HTTP + Bearer admin key
-FastAPI admin API (127.0.0.1:8000)
-  |-- /health/live, /health/ready          (unversioned)
-  `-- /api/v1/...                          (summary, metrics, providers, requests, models)
+FastAPI API (127.0.0.1:8000)
+  |-- /health/live, /health/ready                 (unversioned)
+  |-- /api/v1/... GET                             (summary, metrics, providers, requests, models)
+  `-- /api/v1/generate, /fault-reports/summarize  (test lab only, as a normal client)
 ```
 
+Pages:
+
+| Area | Page | What it does |
+|---|---|---|
+| Start here | Project overview | The project in plain words: why it is needed, what the adapter does with every request, the six building blocks, the fault-report task, how it is proven, a table mapping every part of the brief to where it is implemented and visible, and the animation video. This is the page the dashboard opens on. |
+| Start here | How it works | Architecture diagram and why the adapter is middleware rather than an application |
+| Monitor | Live monitor | KPI cards (requests, accepted rate, p50/p95, cost per request and per accepted result, failure and fallback rates), outcome donut, recent-request scatter, per-provider latency and outcome charts; **live refresh** re-fetches every 5 s |
+| Monitor | Requests | Filtered, paginated request history with status badges and provider path |
+| Monitor | Providers | Provider cards, inventory table, on-demand health check with circuit state |
+| Monitor | Model versions | Manifest inventory with lifecycle counts |
+| Monitor | Prometheus metrics | Process counters and bounded raw exposition |
+| Test lab | Feature tests | One card each for **fake provider, live provider, timeouts, retries, budget limit and deterministic fallback**. Each has a live check against the running service (real requests, or the live settings and today's spend) and a button that runs the automated tests proving that feature |
+| Test lab | Playground | Send text-generation and fault-report requests to any registered provider and see answer, route, latency, tokens, cost, retries and fallback |
+| Test lab | Failure scenarios | 14 scenarios (timeout, 429, 5xx, unavailable, garbage response, wrong identity, malformed AI output, circuit breaker, auth failure, client errors, admission, secret safety, **model version change**, healthy control), each mapped to real tests with an explanation |
+| Test lab | Test suites | Run any of 11 pytest suites, including the local CI quality gate, with live progress, per-test results, per-file chart and a run history |
+| Test lab | Load test | Send 5–200 requests with 1–20 in parallel; live latency chart, p50/p95/p99, throughput, 429 count and cost |
+| Test lab | Live API checks | 15 black-box HTTP checks of the running service, including error handling, logging and a secret-leak check |
+| Data | Stored data (Excel) | Where every record lives, browsable tables, **Download Excel workbook** and **Save to data folder** (`data/ai_adapter_results.xlsx`) with sheets for requests, test runs, feature tests, load tests and live API checks |
+
 - **Separate deployment boundary.** Dashboard environment variables are distinct from API settings because the two are different processes. Nothing in `dashboard/` imports `app.*`, so provider, persistence, and monitoring internals cannot leak into presentation code.
-- **Read-only by construction.** The client exposes only `GET` operations. There are no generation, fault, provider-switching, budget, or admin-write calls.
-- **Five views.** *Overview* shows windowed totals, accepted rate, p50/p95, cost ratios, provider failure/fallback rates, charts, and per-kind/per-provider tables. *Providers* lists the inventory and runs a health check only when the operator clicks. *Requests* shows filtered, paginated metadata with an explicit privacy caption. *Model versions* shows the tracked inventory and configured state. *Prometheus metrics* summarizes process counters and displays the bounded raw exposition.
-- **Reachability gate.** On every rerun the dashboard calls `/health/live` and `/health/ready` before rendering a view. An unreachable API stops with a start-the-API hint instead of showing misleading empty data; a reachable but not-ready API renders a warning banner.
+- **No admin writes.** Monitoring uses only `GET` endpoints. `ApiClient.probe` accepts `GET` and exactly two `POST` paths (`/generate`, `/fault-reports/summarize`), and the only extra header it allows is a validated `X-Request-ID`. There are no provider-switching, budget, key, or configuration calls.
+- **Safe test execution.** Test suites and scenarios come from a fixed catalogue in `dashboard/testing.py`; every command is `python -m pytest|ruff|compileall` with fixed arguments, run without a shell, with a 10-minute timeout and bounded output. `UPDATE_REGRESSION_BASELINES=0` is forced, so the dashboard can never rewrite baselines. When the deployment has no `tests/` folder (for example the Docker image), the test pages say so instead of failing.
+- **Reachability gate.** On every rerun the sidebar calls `/health/live` and `/health/ready` and shows API status pills. Pages that need the API stop with a start-the-API hint when it is unreachable; the test-suite, scenario, and About pages still work offline.
 - **Strict outbound configuration.** `DASHBOARD_API_BASE_URL` must be an absolute HTTP(S) origin with no credentials, query, fragment, or path. Remote plain HTTP is allowed but warns. The client sets `trust_env=False` (no ambient proxy credentials), `follow_redirects=False` (no key forwarding to another origin), and a bounded timeout.
 - **Typed, sanitized failures.** HTTP, timeout, transport, invalid-JSON, and invalid-shape errors become a small `DashboardApiError` vocabulary. Messages are stripped of control characters and capped; response bodies, URLs, keys, and stack traces are not rendered.
-- **Bounded parsing.** Prometheus text is capped at 2,000,000 characters, 4,096 characters per line, 32 labels, and 256 characters per label value. Malformed lines are skipped; non-finite values are rejected. Raw text is rendered only through `st.code`, never as Markdown, and API strings only through `st.code`/`st.dataframe`, so upstream content cannot inject HTML.
+- **Bounded parsing and safe rendering.** Prometheus text is capped at 2,000,000 characters, 4,096 characters per line, 32 labels, and 256 characters per label value. API and model text is rendered through `st.code`, `st.dataframe`, or `st.json`; the few custom HTML elements escape every value with `html.escape`, so upstream content cannot inject HTML.
 - **Secret handling.** The admin key is a `SecretStr`. Environment configuration is preferred; when absent, the sidebar accepts a masked key that lives only in process memory for the running session. It is sent only to the configured API origin, never placed in URLs or query strings, and never logged.
-- **Session-scoped state.** Each rerun fetches fresh data; Refresh triggers a rerun on demand. The view selector, filters, and any sidebar-entered key are the only session state, and no operational data is written to disk.
+- **Theme.** `.streamlit/config.toml` sets a colourful light theme with a deep indigo sidebar; page headers use a violet-blue-teal gradient and KPI cards cycle through accent colours.
+- **Local result stores.** Test-lab results are kept as JSON in `data/dashboard_*.json` (newest 1,000 rows each; set `DASHBOARD_DATA_DIR` to use another folder, as the tests do). The Excel export uses `openpyxl`.
 
 ### Container deployment (Stage M)
 
@@ -651,8 +681,15 @@ C:\AI ADAPTER PRJCT\
 │  ├─ models.py                     # dashboard-owned response models
 │  ├─ formatting.py                 # percent/USD/latency/count/UTC display helpers
 │  ├─ metrics.py                    # bounded Prometheus text parser + process summary
-│  ├─ client.py                     # read-only HTTP client, typed sanitized errors
-│  └─ app.py                        # Streamlit entry point and five views
+│  ├─ client.py                     # HTTP client: read-only admin calls + test-lab probes
+│  ├─ testing.py                    # test-lab engine: features, suites, scenarios, runner, load, checks, result stores
+│  ├─ storage.py                    # Excel workbook export (openpyxl)
+│  ├─ ui.py                         # theme CSS, headers, cards, shared API status
+│  ├─ video_player.py               # custom HTML5 player for the project video
+│  ├─ views\                        # about.py, monitor.py, features.py, lab.py, data.py page renderers
+│  ├─ screens\                      # one thin file per dashboard page
+│  ├─ Assets\                       # resilient_ai_adapter_sound.mp4
+│  └─ app.py                        # Streamlit entry point, sidebar, grouped navigation
 ├─ tests\
 │  ├─ conftest.py
 │  ├─ test_app_factory.py
@@ -666,6 +703,7 @@ C:\AI ADAPTER PRJCT\
 │  ├─ test_ci_quality_gate.py       # Stage J workflow, runner, and Ruff contract checks
 │  ├─ test_monitoring.py            # Stage K aggregation, percentiles, auth, metrics
 │  ├─ test_dashboard.py             # Stage L config, client, parsing, formatting, AppTest UI
+│  ├─ test_dashboard_lab.py         # test-lab catalogues, runner, load engine, client probes, checks
 │  ├─ test_deployment.py            # Stage M Dockerfile, Compose, demo, and verifier contracts
 │  ├─ regression\
 │  │  └─ baselines\
@@ -753,6 +791,7 @@ Runtime dependencies:
 | `asyncpg` | Async PostgreSQL driver for production |
 | `prometheus-client` | Standard Prometheus text exposition and bounded metric collectors |
 | `streamlit` | Separate Stage L operations dashboard process |
+| `openpyxl` | Excel export of stored data from the dashboard |
 
 Development dependencies:
 
@@ -2500,7 +2539,7 @@ Stage L adds the Streamlit runtime dependency. Reinstall the project environment
 .\.venv\Scripts\python.exe -m pip install -e ".[dev]"
 ```
 
-### Dashboard shows `Cannot reach the AI Adapter API`
+### Dashboard shows `Cannot reach the FailSafe AI Gateway API`
 
 The API is not listening at `DASHBOARD_API_BASE_URL`, or it rejected the connection. Start the API (`.\scripts\run-dev.ps1`), confirm its host/port, then use Refresh. Health paths are appended to the origin, and API paths use `DASHBOARD_API_PREFIX`; a base URL that already contains `/api/v1` is rejected as a path-bearing origin. The dashboard never falls back to a different host.
 
