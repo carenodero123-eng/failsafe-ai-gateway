@@ -430,8 +430,8 @@ FEATURES: tuple[Feature, ...] = (
         "A real AI model reached over the internet (Groq, through the "
         "OpenAI-compatible adapter). Same interface as the fake one: the "
         "application cannot tell the difference except by the answer.",
-        "Sends a real request with provider = openai. Needs the server to be "
-        "started with a Groq key (start-all.ps1 asks for it).",
+        "Sends a real request with provider = openai and checks the real model "
+        "answered (no backup). Needs a Groq key on the gateway.",
         ("tests/test_openai_provider.py",),
     ),
     Feature(
@@ -440,9 +440,8 @@ FEATURES: tuple[Feature, ...] = (
         "orange",
         "Every call to a provider has a deadline. If the provider hangs, the "
         "call is cut off so the application never freezes waiting for it.",
-        "Shows the deadline the running service uses. Making a live service "
-        "hang on purpose is deliberately impossible, so the automated tests "
-        "inject the hang.",
+        "Asks the fault simulator's 'timeout' model, which never answers, and "
+        "checks the gateway cut it off and the backup answered.",
         (
             f"{_REL}::test_timeout_manager_converts_deadline_expiry",
             f"{_REL}::test_router_enforces_timeout_then_falls_back",
@@ -456,8 +455,8 @@ FEATURES: tuple[Feature, ...] = (
         "If a provider fails with a temporary error, the gateway tries again a "
         "limited number of times, waiting a little longer each time. Errors that "
         "cannot succeed (like a bad request) are never retried.",
-        "Shows the retry settings and how many retries the service has "
-        "recorded in the last 24 hours.",
+        "Asks the fault simulator's 'flaky' model, which fails once and then "
+        "works, and checks one retry recovered it.",
         (
             f"{_REL}::test_retry_policy_backoff_is_exponential_capped_and_jittered",
             f"{_REL}::test_retry_manager_backs_off_then_succeeds",
@@ -491,9 +490,8 @@ FEATURES: tuple[Feature, ...] = (
         "When the AI fails or its answer is unusable, a rule-based fallback "
         "still produces a result from the same input, and the response says "
         "so. Unknown values stay empty instead of being made up.",
-        "Sends a help-desk message to the fake provider. Its answer is not valid "
-        "JSON, so the rule-based extractor takes over: watch the extraction "
-        "mode switch to deterministic.",
+        "Asks the fault simulator's 'bad-output' model, which answers nonsense, "
+        "and checks the rule-based extractor filled the ticket instead.",
         (
             f"{_REL}::test_router_uses_deterministic_fallback_when_remote_providers_fail",
             f"{_REL}::test_generation_api_reports_fallback_metadata",

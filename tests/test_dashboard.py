@@ -661,50 +661,63 @@ def test_dashboard_renders_every_view_against_live_api(
         at.run()
         assert not at.exception, str(at.exception)
 
-    # Overview: live state from the running gateway.
+    # Project overview: live state from the running gateway.
     assert metrics()["Gateway"] == "Ready"
-    assert metrics()["Default provider"] == "Simulated AI"
+    assert metrics()["Answering now"] == "Simulated AI"
+    open_view("how_it_works")
+    assert any("five steps" in item.value for item in at.subheader)
 
-    # Try it: a ticket written by the (simulated) AI, no backup needed.
-    open_view("try_it")
+    # Feature tests: all six live checks pass, using the fault simulator.
+    open_view("features")
+    click("feat_live_all")
+    badges = " ".join(item.value for item in at.markdown)
+    assert "Live: failed" not in badges, badges
+    assert "Live: not available" in badges  # no Groq key in this test gateway
+
+    # Playground: a ticket written by the (simulated) AI, no backup needed.
+    open_view("playground")
     click("try_send")
     page_text = " ".join(item.value for item in at.markdown)
     assert "Category" in page_text and "account access" in page_text
     assert "written by the AI provider" in page_text
 
-    # Failure demo: an outage is retried, then the backup answers.
+    # Failure scenarios: an outage is retried, then the backup answers.
     open_view("failures")
     click("fail_outage")
     page_text = " ".join(item.value for item in at.markdown)
-    assert "Provider down" in " ".join(item.value for item in at.subheader)
     assert "Answered by Simulated AI" in page_text
-    circuits = at.dataframe[-1].value
-    assert "OPEN (skipped)" in set(circuits["State"])
+    assert "OPEN (skipped)" in set(at.dataframe[-1].value["State"])
     click("fail_reset_circuits")
     assert "OPEN (skipped)" not in set(at.dataframe[-1].value["State"])
 
-    # Control: swap the default provider, then reset.
-    open_view("control")
+    # Settings: swap the default provider, then reset.
+    open_view("settings")
     at.selectbox[0].set_value("faults")
     next(b for b in at.button if "Apply" in b.label).click()
     at.run()
     assert not at.exception, str(at.exception)
-    open_view("home")
-    assert metrics()["Default provider"] == "Fault simulator"
-    open_view("control")
+    open_view("overview")
+    assert metrics()["Answering now"] == "Fault simulator"
+    open_view("settings")
     click("control_reset")
-    open_view("home")
-    assert metrics()["Default provider"] == "Simulated AI"
+    open_view("overview")
+    assert metrics()["Answering now"] == "Simulated AI"
+    open_view("model_versions")
+    assert at.dataframe
 
-    # Monitor: requests listed in plain words with page controls.
-    open_view("monitor")
+    # Monitor pages.
+    open_view("live_monitor")
     assert int(metrics()["Requests"]) >= 4
-    outcomes = set(at.dataframe[1].value["Outcome"])
-    assert outcomes <= {"OK", "OK via backup", "Refused / failed"}
+    open_view("requests")
+    assert set(at.dataframe[0].value["Outcome"]) <= {"OK", "OK via backup", "Refused / failed"}
     assert any("Page 1 of" in item.value for item in at.markdown)
+    open_view("providers")
+    assert at.dataframe
 
-    # Tests: live checks all pass against this gateway.
-    open_view("tests")
+    # Test pages.
+    open_view("load_test")
+    open_view("suites")
+    open_view("api_checks")
     click("tests_run_checks")
     assert metrics()["Failed"] == "0", [frame.value for frame in at.dataframe]
     assert int(metrics()["Passed"]) >= 12

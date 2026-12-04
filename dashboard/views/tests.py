@@ -15,21 +15,26 @@ LOAD_KEY = "tests_load"
 SUITE_KEY = "tests_suite"
 
 
-def render_tests() -> None:
+def render_suites() -> None:
     ui.page_header(
-        "Tests",
-        "Two kinds of evidence. Automated tests check the code in isolation, with "
-        "simulated providers and faults, on every change. Live checks send real requests "
-        "to this running gateway.",
+        "Test suites",
+        "The automated tests check the code in isolation, with simulated providers and "
+        "faults. They run on GitHub for every change.",
     )
     _ci()
-    st.divider()
-    _live_checks()
-    st.divider()
-    _load()
     if _local_suites_enabled():
         st.divider()
         _local_suites()
+
+
+def render_checks() -> None:
+    ui.page_header("Live API checks", "Real HTTP requests against this running gateway.")
+    _live_checks()
+
+
+def render_load() -> None:
+    ui.page_header("Load test", "Many requests at once: how fast, and what the rate limit does.")
+    _load()
 
 
 @st.cache_data(ttl=120, show_spinner=False)
@@ -41,7 +46,7 @@ def _latest_run() -> ci.CiRun | str:
 
 
 def _ci() -> None:
-    st.subheader("Automated tests (GitHub Actions)")
+    st.subheader("Latest run on GitHub")
     st.caption(
         "On every push GitHub runs the full suite (about 420 tests): compile, code checks, "
         "all tests, the fault-injection matrix, and the regression baselines. A failure "
@@ -71,7 +76,6 @@ def _ci() -> None:
 
 
 def _live_checks() -> None:
-    st.subheader("Live checks against this gateway")
     st.caption(
         "Fifteen real HTTP requests: health, both business endpoints, refusal of an "
         "unknown provider, a bad model and invalid input, logging, monitoring, the model "
@@ -104,7 +108,6 @@ def _live_checks() -> None:
 
 
 def _load() -> None:
-    st.subheader("Load burst")
     st.caption(
         "Send many tickets at once to the offline Simulated AI and measure how fast the "
         "gateway answers. Going over the rate limit shows requests refused (429) before "

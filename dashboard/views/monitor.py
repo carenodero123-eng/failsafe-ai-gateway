@@ -14,17 +14,25 @@ WINDOWS = {"Last hour": "1h", "Last 24 hours": "24h", "Last 7 days": "7d"}
 REASON_WORDS = {**animation.REASONS, "": ""}
 
 
-def render_monitor() -> None:
-    ui.page_header(
-        "Monitor",
-        "Every request the gateway handled, from any application, and how each one went. "
-        "Only metadata is stored: never the message text, the answer or any key.",
-    )
+def render_live_monitor() -> None:
+    ui.page_header("Live monitor", "How the gateway has been doing, in numbers.")
     ui.require_api()
     _summary()
-    st.divider()
+
+
+def render_requests() -> None:
+    ui.page_header(
+        "Requests",
+        "Every request the gateway handled. Only metadata is stored: never the "
+        "message, the answer or a key.",
+    )
+    ui.require_api()
     _requests()
-    st.divider()
+
+
+def render_providers() -> None:
+    ui.page_header("Providers", "The AI providers behind the gateway, and whether each is reachable now.")
+    ui.require_api()
     _providers()
 
 
@@ -72,7 +80,6 @@ def _summary() -> None:
 
 
 def _requests() -> None:
-    st.subheader("Requests")
     a, b, _ = st.columns([1, 1, 2])
     status_word = a.selectbox("Outcome", ["All", *ui.STATUS_WORDS.values()], key="monitor_status")
     kind_word = b.selectbox("Type", ["All", "Help-desk ticket", "Free text"], key="monitor_kind")
@@ -91,7 +98,7 @@ def _requests() -> None:
             ui.render_api_error(error)
             return
     if not result.items:
-        st.info("No requests yet. Send one from Try it or Failure demo.")
+        st.info("No requests yet. Send one from Test lab → Playground.")
         return
     rows = [
         {
@@ -129,8 +136,6 @@ def _requests() -> None:
 
 
 def _providers() -> None:
-    st.subheader("Providers")
-    st.caption("Each provider is asked whether it is reachable right now.")
     with ui.api_client() as client:
         try:
             providers = client.providers()

@@ -547,16 +547,25 @@ FastAPI API (127.0.0.1:8000)
   `-- /api/v1/generate, /helpdesk/summarize  (test lab only, as a normal client)
 ```
 
-Pages (redesigned: six pages, plain language, animations drawn from real gateway replies):
+Pages, grouped in the sidebar (short text; route animations are drawn from real gateway replies):
 
-| Page | What it does |
-|---|---|
-| Overview | What the gateway is, its live state (readiness, default and backup provider, requests in 24 h) and an animated diagram of applications → gateway → providers with the current default highlighted. Shows `dashboard/Assets/walkthrough.mp4` if present. |
-| Try it | Send a help-desk message (or a free-text prompt) through the gateway, choosing the provider or letting the gateway decide. Shows the ticket's five fields, an animated route read from the reply (gate checks, model approval, each provider tried, answer check) and one line of facts. The example messages can be added, edited and deleted. |
-| Failure demo | Eight cards (provider too slow, down, 429, 500, one-off glitch, wrong key, nonsense answer, slow but fine) that send a real request to the fault simulator. Each shows what the gateway should do and the animated route it actually took, plus circuit-breaker states with a reset button and a "quick demo timings" button. |
-| Control | Change the default provider, backup provider, offline fallback, timeout, attempts, circuit breaker, budget and rate limit while the gateway runs; reset to the deployment. Approve, re-version, retire or remove models on the approved list; restore the reviewed list. |
-| Monitor | Totals in plain words (OK, OK via backup, refused/failed, P50/P95, cost per accepted result), the request list with Previous/Next pages and an Excel download, and every provider's health with its circuit state. |
-| Tests | The latest GitHub Actions run (steps and result), 15 live checks against this gateway, a load burst, and, when run locally, any pytest suite. |
+| Group | Page | What it does |
+|---|---|---|
+| Start here | Project overview | Why the gateway is needed, the six building blocks, and where each part of the brief can be seen. Shows `dashboard/Assets/walkthrough.mp4` if present. |
+| Start here | How it works | Animated diagram (applications → gateway → providers, current default highlighted), the five steps every request passes, and why it is middleware. |
+| Monitor | Live monitor | Requests, OK / OK via backup / refused-or-failed, P50/P95, retries, cost per accepted result, per provider. |
+| Monitor | Requests | Every request in plain words, with Previous/Next pages and an Excel download. |
+| Monitor | Providers | Each provider's health and circuit state, with a hint when the Groq key is rejected. |
+| Test lab | Feature tests | One card per building block (fake provider, live provider, timeouts, retries, budget, fallback), each with a live check on the running gateway (timeouts, retries and fallback use the fault simulator) and, locally, its automated tests. |
+| Test lab | Playground | Send a help-desk message or a free-text prompt to a chosen provider or the gateway's default; see the route, the ticket and one line of facts. Example messages can be added, edited and deleted. |
+| Test lab | Failure scenarios | Eight fault-simulator cases (too slow, down, 429, 500, glitch, wrong key, nonsense answer, slow), circuit-breaker states and reset, quick demo timings. |
+| Test lab | Test suites | The latest GitHub Actions run; locally, any pytest suite. |
+| Test lab | Load test | A burst of requests: P50/P95 and 429s. |
+| Test lab | Live API checks | 15 black-box HTTP checks of the running gateway. |
+| Settings | Gateway settings | Default/backup provider, offline fallback, timeout, attempts, circuit breaker, budget, rate limit, live, with reset. |
+| Settings | Model versions | Approve, re-version, retire or remove models; restore the reviewed list. |
+
+The IT Help Desk (`servicedesk/`) is an optional, separate example application; the console does not need it.
 
 - **Separate deployment boundary.** Dashboard environment variables are distinct from API settings because the two are different processes. Nothing in `dashboard/` imports `app.*`, so provider, persistence, and monitoring internals cannot leak into presentation code.
 - **Narrow admin changes.** Monitoring uses `GET` endpoints. `ApiClient.probe` sends only `GET` and the two business `POST` requests. The only admin changes the console can make are the live operator controls (`/admin/runtime`) and edits to the approved model list (`/model-versions`), each checked against a fixed allow-list in `dashboard/client.py`, and each with a reset to the deployed configuration. It cannot change keys, URLs, the database or deployed files.

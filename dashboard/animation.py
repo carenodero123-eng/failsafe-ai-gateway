@@ -215,9 +215,9 @@ body { margin: 0; font-family: "Source Sans Pro", system-ui, sans-serif; }
   <text x="430" y="22" text-anchor="middle" font-size="12" fill="#0F766E" font-weight="700">FAILSAFE AI GATEWAY</text>
   <text x="755" y="22" text-anchor="middle" font-size="12" fill="#6B7280">AI PROVIDERS</text>
   <rect x="10" y="70" width="170" height="56" rx="10" fill="#FFFFFF" stroke="#9CA3AF"/>
-  <text x="95" y="103" text-anchor="middle" font-size="14" fill="#1F2937">IT Help Desk</text>
+  <text x="95" y="103" text-anchor="middle" font-size="14" fill="#1F2937">An application</text>
   <rect x="10" y="160" width="170" height="56" rx="10" fill="#FFFFFF" stroke="#D1D5DB" stroke-dasharray="4 3"/>
-  <text x="95" y="193" text-anchor="middle" font-size="14" fill="#6B7280">Any other app</text>
+  <text x="95" y="193" text-anchor="middle" font-size="14" fill="#6B7280">Another application</text>
   <path id="in0" d="M 180 98 C 230 98, 240 150, 315 150" stroke="#9CA3AF" stroke-width="1.5" fill="none"/>
   <path id="in1" d="M 180 188 C 230 188, 240 150, 315 150" stroke="#D1D5DB" stroke-width="1.5" fill="none"/>
   <rect x="315" y="40" width="230" height="230" rx="14" fill="#F0FDFA" stroke="#0F766E" stroke-width="2"/>

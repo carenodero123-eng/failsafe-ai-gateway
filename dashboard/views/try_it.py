@@ -1,4 +1,4 @@
-"""Try it: send a real request through the gateway and watch its route."""
+"""Playground: send a real request through the gateway and watch its route."""
 
 from __future__ import annotations
 
@@ -13,10 +13,9 @@ RESULT_KEY = "try_result"
 
 def render_try_it() -> None:
     ui.page_header(
-        "Try it",
-        "Do what the IT Help Desk application does: send a staff member's message to "
-        "the gateway and get back a ticket with five fixed fields. Pick who should answer, "
-        "or let the gateway decide.",
+        "Playground",
+        "Send a request exactly as an application would. A help-desk message comes back "
+        "as a ticket with five fixed fields. Pick the provider, or let the gateway decide.",
     )
     ui.require_api()
     providers = load_providers()

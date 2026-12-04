@@ -15,12 +15,12 @@ from dashboard.client import DashboardApiError
 NONE = "None"
 
 
-def render_control() -> None:
+def render_settings() -> None:
     ui.page_header(
-        "Control",
-        "Change which AI answers and how the gateway protects requests, while it runs. "
-        "Applications keep sending exactly the same requests: that is what makes the "
-        "providers swappable. Changes last until Reset or the next restart.",
+        "Gateway settings",
+        "Change which AI answers and how requests are protected, while the gateway runs. "
+        "Applications send exactly the same requests, so providers can be swapped without "
+        "touching them. Changes last until Reset or a restart.",
     )
     ui.require_api()
     with ui.api_client() as client:
@@ -30,7 +30,14 @@ def render_control() -> None:
             ui.render_api_error(error)
             return
     _settings_form(runtime)
-    st.divider()
+
+
+def render_models() -> None:
+    ui.page_header(
+        "Model versions",
+        "The approved list of AI models. Requests may only use models on it.",
+    )
+    ui.require_api()
     _models()
 
 
@@ -39,7 +46,6 @@ def _settings_form(runtime: dict) -> None:
     providers: list[str] = runtime["providers"]
     label = animation.provider_label
 
-    st.subheader("Providers and protection rules")
     if runtime.get("overridden"):
         ui.tags([("Changed from deployment: " + ", ".join(runtime["overridden"]), "warn")])
 
@@ -121,9 +127,8 @@ def _apply(action, message: str) -> None:
 
 
 def _models() -> None:
-    st.subheader("Approved models")
     st.caption(
-        "The gateway only lets requests use models on this list. Retire a model and "
+        "Retire a model and "
         "requests for it are refused at once; approve a new version and it can be used. "
         "A permanent change is made in the reviewed manifest file, which reruns the "
         "regression tests in CI; changes here are temporary."

@@ -1,4 +1,4 @@
-"""Failure demo: make a provider fail on purpose and watch the gateway recover."""
+"""Failure scenarios: make a provider fail on purpose and watch the gateway recover."""
 
 from __future__ import annotations
 
@@ -47,7 +47,7 @@ SCENARIOS = (
 
 def render_failures() -> None:
     ui.page_header(
-        "Failure demo",
+        "Failure scenarios",
         "Each card sends the same ordinary help-desk message to the fault simulator, a "
         "provider that fails in one specific way. The gateway handles it live; the "
         "picture is drawn from what the gateway reports back.",

@@ -1,15 +1,14 @@
 """Operations console for the FailSafe AI Gateway.
 
 Run with ``streamlit run dashboard/app.py``. This file sets up the page, the
-sidebar and the navigation; every page lives in ``dashboard/screens/`` and
-renders from ``dashboard/views/``.
+sidebar and the grouped navigation; every page lives in ``dashboard/screens/``
+and renders from ``dashboard/views/``.
 
-* **Overview**: what the gateway is and how a request travels, live.
-* **Try it**: send a real help-desk message and watch its route.
-* **Failure demo**: make a provider fail on purpose and see the recovery.
-* **Control**: swap providers, change protection rules, approve models.
-* **Monitor**: every request and provider, in plain words.
-* **Tests**: automated results from CI, live checks and a load burst.
+* **Start here**: project overview and how a request travels.
+* **Monitor**: live numbers, every request, provider health.
+* **Test lab**: one card per feature, playground, failure scenarios, test
+  suites, load test and live API checks.
+* **Settings**: swap providers and change protection rules live; approved models.
 """
 
 from __future__ import annotations
@@ -39,13 +38,26 @@ def _page(file: str, title: str, icon: str, *, default: bool = False) -> st.Page
 
 
 PAGES = {
-    "": [
-        ("home.py", "Overview", ":material/home:", True),
-        ("try_it.py", "Try it", ":material/send:", False),
-        ("failures.py", "Failure demo", ":material/bolt:", False),
-        ("control.py", "Control", ":material/tune:", False),
-        ("monitor.py", "Monitor", ":material/monitoring:", False),
-        ("tests.py", "Tests", ":material/fact_check:", False),
+    "Start here": [
+        ("overview.py", "Project overview", ":material/home:", True),
+        ("how_it_works.py", "How it works", ":material/account_tree:", False),
+    ],
+    "Monitor": [
+        ("live_monitor.py", "Live monitor", ":material/monitoring:", False),
+        ("requests.py", "Requests", ":material/receipt_long:", False),
+        ("providers.py", "Providers", ":material/hub:", False),
+    ],
+    "Test lab": [
+        ("features.py", "Feature tests", ":material/task_alt:", False),
+        ("playground.py", "Playground", ":material/science:", False),
+        ("failures.py", "Failure scenarios", ":material/bolt:", False),
+        ("suites.py", "Test suites", ":material/fact_check:", False),
+        ("load_test.py", "Load test", ":material/speed:", False),
+        ("api_checks.py", "Live API checks", ":material/verified:", False),
+    ],
+    "Settings": [
+        ("settings.py", "Gateway settings", ":material/tune:", False),
+        ("model_versions.py", "Model versions", ":material/inventory_2:", False),
     ],
 }
 
