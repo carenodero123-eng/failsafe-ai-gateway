@@ -1,14 +1,15 @@
-"""Streamlit operations console for the FailSafe AI Gateway.
+"""Operations console for the FailSafe AI Gateway.
 
 Run with ``streamlit run dashboard/app.py``. This file sets up the page, the
-sidebar connection settings and the navigation; every page lives in
-``dashboard/screens/`` and renders from ``dashboard/views/``.
+sidebar and the navigation; every page lives in ``dashboard/screens/`` and
+renders from ``dashboard/views/``.
 
-* **Start here**: project overview (with the animation video) and how it works.
-* **Monitor**: live monitor, request history, providers, model versions, metrics.
-* **Test lab**: feature tests (fake, live, timeouts, retries, budget, fallback),
-  playground, failure scenarios, pytest suites, load test and API checks.
-* **Data**: everything stored, viewable and downloadable as Excel.
+* **Overview**: what the gateway is and how a request travels, live.
+* **Try it**: send a real help-desk message and watch its route.
+* **Failure demo**: make a provider fail on purpose and see the recovery.
+* **Control**: swap providers, change protection rules, approve models.
+* **Monitor**: every request and provider, in plain words.
+* **Tests**: automated results from CI, live checks and a load burst.
 """
 
 from __future__ import annotations
@@ -18,7 +19,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from dashboard import __version__, ui
+from dashboard import ui
 from dashboard.access import (
     AccessConfigurationError,
     configured_password,
@@ -38,28 +39,13 @@ def _page(file: str, title: str, icon: str, *, default: bool = False) -> st.Page
 
 
 PAGES = {
-    "Start here": [
-        ("project_overview.py", "Project overview", ":material/home:", True),
-        ("how_it_works.py", "How it works", ":material/account_tree:", False),
-    ],
-    "Monitor": [
-        ("overview.py", "Live monitor", ":material/monitoring:", False),
-        ("request_history.py", "Requests", ":material/receipt_long:", False),
-        ("providers.py", "Providers", ":material/hub:", False),
-        ("model_versions.py", "Model versions", ":material/inventory_2:", False),
-        ("metrics.py", "Prometheus metrics", ":material/query_stats:", False),
-    ],
-    "Test lab": [
-        ("features.py", "Feature tests", ":material/task_alt:", False),
-        ("live_tests.py", "Live tests (real AI)", ":material/cloud_done:", False),
-        ("playground.py", "Playground", ":material/science:", False),
-        ("scenarios.py", "Failure scenarios", ":material/bolt:", False),
-        ("suites.py", "Test suites", ":material/fact_check:", False),
-        ("load_test.py", "Load test", ":material/speed:", False),
-        ("api_checks.py", "Live API checks", ":material/verified:", False),
-    ],
-    "Data": [
-        ("stored_data.py", "Stored data (Excel)", ":material/table_view:", False),
+    "": [
+        ("home.py", "Overview", ":material/home:", True),
+        ("try_it.py", "Try it", ":material/send:", False),
+        ("failures.py", "Failure demo", ":material/bolt:", False),
+        ("control.py", "Control", ":material/tune:", False),
+        ("monitor.py", "Monitor", ":material/monitoring:", False),
+        ("tests.py", "Tests", ":material/fact_check:", False),
     ],
 }
 
@@ -117,24 +103,16 @@ def _configure_sidebar() -> DashboardSettings:
 def _render_status(status: ui.ApiStatus) -> None:
     with st.sidebar:
         if status.live is None:
-            ui.pills([("API offline", "coral")])
+            ui.tags([("Gateway offline", "bad")])
             return
         ready = status.ready is not None and status.ready.status == "ready"
-        ui.pills(
-            [
-                ("API live", "green"),
-                ("ready" if ready else "not ready", "green" if ready else "amber"),
-                (status.live.environment, "blue"),
-            ]
-        )
-        st.caption(
-            f"API v{status.live.version} · dashboard v{__version__}"
-        )
+        ui.tags([("Gateway ready", "ok") if ready else ("Gateway not ready", "warn")])
+        st.caption(f"{status.live.environment} · API v{status.live.version}")
         if not ready and status.ready is not None:
             checks = ", ".join(
                 f"{name}: {state}" for name, state in sorted(status.ready.checks.items())
             )
-            st.warning(f"The API is not ready ({checks}).")
+            st.warning(f"Not ready ({checks}).")
 
 
 def _signed_in() -> bool:
@@ -177,8 +155,8 @@ def main() -> None:
         expanded=True,
     )
     with st.sidebar:
-        st.markdown("### :material/shield: FailSafe AI Gateway")
-        st.caption("Operations console & test lab")
+        st.markdown("**FailSafe AI Gateway**")
+        st.caption("Operations console")
     settings = _configure_sidebar()
     ui.set_settings(settings)
     _render_status(ui.check_status())

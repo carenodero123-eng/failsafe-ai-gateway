@@ -160,3 +160,15 @@ def test_step_timeout_can_be_raised_for_slow_hosts(monkeypatch: pytest.MonkeyPat
     assert testing._step_timeout() == 600
     monkeypatch.setenv("DASHBOARD_STEP_TIMEOUT_SECONDS", "-5")
     assert testing._step_timeout() == 600
+
+
+def test_demo_features_are_on_for_the_hosted_gateway() -> None:
+    api = _service("failsafe-gateway-api")
+    assert '"true"' in _env(api, "FAULT_SIMULATOR_ENABLED")
+    assert '"true"' in _env(api, "FAKE_PROVIDER_STRUCTURED_OUTPUT")
+    timeout = float(_env(api, "RELIABILITY_TIMEOUT_SECONDS").split('"')[1])
+    assert 1 <= timeout <= 15
+    console = _service("failsafe-gateway-console")
+    assert '"false"' in _env(console, "DASHBOARD_LOCAL_TESTS")
+    manifest = (ROOT / "config" / "model_versions.groq.json").read_text(encoding="utf-8")
+    assert '"provider": "faults"' in manifest

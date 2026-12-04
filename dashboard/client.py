@@ -1,10 +1,12 @@
-"""HTTP client for the FailSafe AI Gateway API used by the dashboard.
+"""HTTP client for the FailSafe AI Gateway API used by the console.
 
-Monitoring views use the read-only admin ``GET`` endpoints. The test lab also
-sends requests to the two business endpoints (``/generate`` and
-``/helpdesk/summarize``) exactly as any client application would. The
-dashboard never calls an admin write operation: it cannot change providers,
-budgets, keys or configuration.
+Monitoring uses the admin ``GET`` endpoints. Demonstrations send requests to
+the two business endpoints (``/generate`` and ``/helpdesk/summarize``)
+exactly as any client application would. The only admin changes the console
+can make are the gateway's live operator controls (provider choice,
+timeouts, retries, circuit breaker, budget, rate limit) and edits to the
+approved model list, each with a reset to the deployed configuration. It
+cannot change keys, URLs, the database or any deployed file.
 """
 
 from __future__ import annotations
@@ -35,6 +37,16 @@ _REQUEST_ID = re.compile(r"^[A-Za-z0-9._-]{8,64}$")
 _KEPT_HEADERS = ("x-request-id", "x-ratelimit-limit", "x-ratelimit-remaining", "retry-after")
 _WRITE_PATHS = frozenset({"/generate", "/helpdesk/summarize"})
 _CODE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
+_MODEL = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$")
+# The admin changes the console may make: live operator controls and the
+# approved model list. Anything else is refused before a request is sent.
+_CONTROL_PATHS = (
+    ("PATCH", re.compile(r"^/admin/runtime$")),
+    ("POST", re.compile(r"^/admin/runtime/(reset|circuits/reset)$")),
+    ("POST", re.compile(r"^/model-versions(/reset)?$")),
+    ("PATCH", re.compile(r"^/model-versions/[a-z][a-z0-9_-]{0,31}/[A-Za-z0-9._/-]{1,100}$")),
+    ("DELETE", re.compile(r"^/model-versions/[a-z][a-z0-9_-]{0,31}/[A-Za-z0-9._/-]{1,100}$")),
+)
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]+")
 _RETRYABLE_STATUS = frozenset({429, 502, 503, 504})
 _WINDOWS = frozenset({"15m", "1h", "6h", "24h", "7d", "30d"})
@@ -83,6 +95,16 @@ def _response_error(response: httpx.Response) -> DashboardApiError:
             if isinstance(candidate_message, str) and candidate_message.strip():
                 message = _safe_message(candidate_message)
             retryable = bool(error.get("retryable", retryable))
+        detail = payload.get("detail")
+        if isinstance(detail, list) and detail:
+            code = "invalid_request"
+            parts = []
+            for item in detail[:3]:
+                if isinstance(item, dict) and isinstance(item.get("msg"), str):
+                    field = ".".join(str(x) for x in item.get("loc", [])[1:])
+                    parts.append(f"{field}: {item['msg']}" if field else item["msg"])
+            if parts:
+                message = _safe_message("; ".join(parts))
     return DashboardApiError(
         code,
         message,
@@ -293,6 +315,86 @@ class ApiClient:
 
         payload = self._get("/system/settings")
         if not isinstance(payload, dict) or not isinstance(payload.get("budget"), dict):
+            raise _invalid_response()
+        return payload
+
+    # ------------------------------------------------------------------
+    # Live operator controls and the approved model list (admin changes).
+    # ------------------------------------------------------------------
+
+    def runtime_status(self) -> dict[str, object]:
+        payload = self._get("/admin/runtime")
+        if not isinstance(payload, dict) or not isinstance(payload.get("effective"), dict):
+            raise _invalid_response()
+        return payload
+
+    def change_runtime(self, changes: dict[str, object]) -> dict[str, object]:
+        return self._control("PATCH", "/admin/runtime", changes)
+
+    def reset_runtime(self) -> dict[str, object]:
+        return self._control("POST", "/admin/runtime/reset")
+
+    def reset_circuits(self) -> dict[str, object]:
+        return self._control("POST", "/admin/runtime/circuits/reset")
+
+    def add_model(self, entry: dict[str, object]) -> ModelVersionList:
+        return _model(ModelVersionList, self._control("POST", "/model-versions", entry))
+
+    def change_model(
+        self, provider: str, model: str, changes: dict[str, object]
+    ) -> ModelVersionList:
+        return _model(
+            ModelVersionList,
+            self._control("PATCH", self._model_path(provider, model), changes),
+        )
+
+    def remove_model(self, provider: str, model: str) -> ModelVersionList:
+        return _model(
+            ModelVersionList, self._control("DELETE", self._model_path(provider, model))
+        )
+
+    def reset_models(self) -> ModelVersionList:
+        return _model(ModelVersionList, self._control("POST", "/model-versions/reset"))
+
+    @staticmethod
+    def _model_path(provider: str, model: str) -> str:
+        if not _PROVIDER.fullmatch(provider) or not _MODEL.fullmatch(model) or ".." in model:
+            raise _invalid_filter("The model name is invalid.")
+        return f"/model-versions/{provider}/{model}"
+
+    def _control(
+        self, method: str, path: str, body: dict[str, object] | None = None
+    ) -> dict[str, object]:
+        if not any(m == method and rule.fullmatch(path) for m, rule in _CONTROL_PATHS):
+            raise _invalid_filter("This change is not allowed from the console.")
+        try:
+            url = self._settings.api_url(path)
+        except DashboardConfigurationError:
+            raise _invalid_filter("The dashboard API path is invalid.") from None
+        try:
+            response = self._client.request(
+                method, url, json=body, headers=self._headers(auth=True, text=False)
+            )
+        except httpx.TimeoutException:
+            raise DashboardApiError(
+                "api_timeout",
+                "The FailSafe AI Gateway API did not respond within "
+                f"{self._settings.request_timeout_seconds:g} seconds.",
+                retryable=True,
+            ) from None
+        except httpx.HTTPError:
+            raise DashboardApiError(
+                "api_unreachable",
+                "Could not reach the FailSafe AI Gateway API.",
+                retryable=True,
+            ) from None
+        if response.status_code != 200:
+            raise _response_error(response)
+        try:
+            payload = response.json()
+        except ValueError:
+            raise _invalid_response() from None
+        if not isinstance(payload, dict):
             raise _invalid_response()
         return payload
 

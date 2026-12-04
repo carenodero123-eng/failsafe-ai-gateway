@@ -47,6 +47,16 @@ services:
         value: fake
       - key: RELIABILITY_FALLBACK_PROVIDER
         value: fake
+      # Demonstration features: the offline Simulated AI writes proper ticket
+      # JSON, and the "faults" provider acts out provider failures on request.
+      - key: FAKE_PROVIDER_STRUCTURED_OUTPUT
+        value: "true"
+      - key: FAULT_SIMULATOR_ENABLED
+        value: "true"
+      # Short enough that the timeout demonstration finishes in under a minute;
+      # Groq normally answers in about a second.
+      - key: RELIABILITY_TIMEOUT_SECONDS
+        value: "10"
       - key: DATABASE_ENABLED
         value: "true"
       - key: DATABASE_URL
@@ -119,6 +129,10 @@ services:
         value: "60"
       - key: DASHBOARD_STEP_TIMEOUT_SECONDS
         value: "1800"
+      # The free instance is too slow for the timing tests; the Tests page
+      # shows the latest GitHub Actions run instead.
+      - key: DASHBOARD_LOCAL_TESTS
+        value: "false"
       - key: DASHBOARD_TRUST_ENV
         value: "false"
 

@@ -38,9 +38,9 @@ REQUIRE_PASSWORD = os.environ.get("SERVICEDESK_REQUIRE_PASSWORD", "false").strip
 }
 
 PROVIDER_CHOICES = {
-    "Gateway default": None,
-    "Live AI (openai / Groq)": "openai",
-    "Offline fake provider": "fake",
+    "Let the gateway decide": None,
+    "Groq (live AI)": "openai",
+    "Simulated AI (offline)": "fake",
 }
 
 EXAMPLES = {
@@ -68,36 +68,47 @@ EXAMPLES = {
         "Floor 3",
         "Could someone replace the toner in the floor 3 printer when you get a chance? No rush.",
     ),
+    "VPN keeps dropping": (
+        "Dana (Accounts)",
+        "Working from home",
+        "My VPN disconnects every few minutes when I work from home, so I lose my "
+        "connection to the finance system.",
+    ),
+    "Vague message": (
+        "",
+        "",
+        "Hello, just checking in about the thing from last week. Thanks.",
+    ),
 }
 
 PRIORITY_STYLE = {
-    "critical": ("🟥", "#B91C1C"),
-    "high": ("🔴", "#E11D48"),
-    "medium": ("🟠", "#D97706"),
-    "low": ("🟢", "#16A34A"),
-    None: ("⚪", "#64748B"),
+    "critical": ("", "#B91C1C"),
+    "high": ("", "#C2410C"),
+    "medium": ("", "#B45309"),
+    "low": ("", "#15803D"),
+    None: ("", "#6B7280"),
 }
 
 CSS = """
 <style>
 .block-container { padding-top: 1.6rem; max-width: 1300px; }
-.fd-hero { background: linear-gradient(120deg, #EA580C 0%, #DB2777 50%, #0D9488 100%);
-        color: #fff; border-radius: 18px; padding: 22px 28px; margin-bottom: 18px;
-        box-shadow: 0 10px 26px rgba(234, 88, 12, .18); }
-.fd-hero h1 { color: #fff; margin: 0 0 6px; padding: 0; font-size: 2.1rem; }
-.fd-hero p { color: rgba(255,255,255,.93); margin: 0; font-size: 1.02rem; }
+.fd-hero { border-left: 6px solid #EA580C; padding: 4px 0 4px 18px; margin-bottom: 18px; }
+.fd-hero h1 { color: #1F2937; margin: 0 0 4px; padding: 0; font-size: 2rem; }
+.fd-hero p { color: #6B7280; margin: 0; font-size: 1.02rem; max-width: 900px; }
+.fd-how { background: #FFF7ED; border: 1px solid #FED7AA; border-radius: 10px;
+        padding: 10px 14px; margin-top: 10px; font-size: .92rem; color: #374151; }
+.fd-how ol { margin: 4px 0 0 18px; padding: 0; }
 .fd-badge { display: inline-block; padding: 3px 12px; border-radius: 999px; color: #fff;
         font-weight: 700; font-size: .8rem; margin: 0 6px 6px 0; }
-.fd-card { background: #fff; border-radius: 14px; padding: 16px 18px; border: 1px solid #E5E7EB;
-        box-shadow: 0 4px 14px rgba(31,41,55,.06); }
+.fd-card { background: #fff; border-radius: 12px; padding: 16px 18px; border: 1px solid #E5E7EB; }
 .fd-card h4 { margin: 0 0 8px; padding: 0; }
 .fd-field { display: flex; gap: 10px; padding: 6px 0; border-bottom: 1px dashed #E5E7EB; }
 .fd-field b { min-width: 140px; color: #475569; }
 .fd-layer { border-radius: 12px; padding: 12px 16px; color: #fff; margin: 6px 0; }
 .fd-layer b { font-size: 1.05rem; }
 .fd-arrow { text-align: center; color: #94A3B8; font-weight: 800; }
-div[data-testid="stMetric"] { background: #fff; border-radius: 14px; padding: 12px 16px;
-        border-left: 6px solid #EA580C; box-shadow: 0 4px 12px rgba(31,41,55,.06); }
+div[data-testid="stMetric"] { background: #fff; border-radius: 10px; padding: 12px 16px;
+        border: 1px solid #E5E7EB; }
 </style>
 """
 
@@ -153,7 +164,7 @@ def _ticket_card(ticket: dict[str, object]) -> None:
     title = ticket.get("summary") or "New help-desk ticket"
     st.markdown(
         f'<div class="fd-card" style="border-top:5px solid {color}">'
-        f"<h4>{icon} {html.escape(str(title))}</h4>{''.join(badges)}{rows}</div>",
+        f"<h4>{html.escape(str(title))}</h4>{''.join(badges)}{rows}</div>",
         unsafe_allow_html=True,
     )
     missing = json.loads(ticket.get("missing_fields") or "[]") if ticket.get("missing_fields") else []
@@ -165,11 +176,70 @@ def _ticket_card(ticket: dict[str, object]) -> None:
         )
     if missing:
         st.caption("Could not be determined: " + ", ".join(name.replace("_", " ") for name in missing))
-    if ticket.get("gateway_request"):
-        st.caption(
-            f"Gateway request {ticket.get('gateway_request')} · providers tried: "
-            f"{ticket.get('providers_tried') or '—'} · {ticket.get('latency_ms')} ms"
+    st.markdown(_how_made(ticket), unsafe_allow_html=True)
+
+
+_PROVIDER_WORDS = {"openai": "Groq (live AI)", "fake": "Simulated AI", "faults": "Fault simulator"}
+_REASON_WORDS = {
+    "ai_invalid_json": "its answer was not valid ticket data",
+    "ai_invalid_schema": "its answer had the wrong fields",
+    "ai_empty_summary": "its answer was empty",
+    "provider_timeout": "it did not answer in time",
+    "provider_unavailable": "it could not be reached",
+    "provider_rate_limit": "it was refusing requests (too many)",
+    "provider_server_error": "it had a server error",
+    "provider_authentication_failed": "it rejected the API key",
+    "provider_circuit_open": "it was being skipped after repeated failures",
+}
+
+
+def _how_made(ticket: dict[str, object]) -> str:
+    """Step-by-step account of how the gateway produced this ticket."""
+
+    extraction = ticket.get("extraction")
+    if extraction == NOT_SUMMARISED:
+        steps = [
+            "This app tried to send the message to the gateway, but could not reach it.",
+            "The message was saved as it is; use <b>Summarise again</b> later.",
+        ]
+    else:
+        tried = [
+            _PROVIDER_WORDS.get(name.strip(), name.strip())
+            for name in str(ticket.get("providers_tried") or "").split(",")
+            if name.strip()
+        ]
+        answered = _PROVIDER_WORDS.get(str(ticket.get("provider")), ticket.get("provider"))
+        reason = _REASON_WORDS.get(
+            str(ticket.get("extraction_reason")), str(ticket.get("extraction_reason") or "")
         )
+        steps = [
+            "This app sent the message to the FailSafe AI Gateway "
+            f"(request <code>{html.escape(str(ticket.get('gateway_request') or ''))}</code>).",
+        ]
+        if len(tried) > 1:
+            steps.append(
+                f"The gateway tried {html.escape(tried[0])} first; it failed, so the gateway "
+                f"moved on to {html.escape(' then '.join(tried[1:]))}."
+            )
+        elif tried:
+            steps.append(f"The gateway asked {html.escape(tried[0])}.")
+        if extraction == "provider":
+            steps.append(
+                f"{html.escape(str(answered))} wrote the ticket fields; the gateway checked "
+                "them before passing them on."
+            )
+        else:
+            who = html.escape(str(answered)) if answered else "No AI provider"
+            steps.append(
+                f"{who} could not be used ({html.escape(reason)}), so the gateway's "
+                "rule-based extractor filled in only what the message clearly states."
+            )
+        steps.append(
+            "This app saved the ticket in its own database. The gateway kept only "
+            "metadata (no message text)."
+        )
+    items = "".join(f"<li>{step}</li>" for step in steps)
+    return f'<div class="fd-how"><b>How this ticket was made</b><ol>{items}</ol></div>'
 
 
 def _summarise(client: GatewayClient, message: str, provider: str | None):
@@ -370,11 +440,11 @@ def render_how(provider: str | None) -> None:
         ("IT Help Desk (this application)", "#EA580C",
          "Owns the users, the request form, the ticket list and the ticket database "
          "(including the staff member's own words)."),
-        ("FailSafe AI Gateway (the middleware)", "#7C3AED",
+        ("FailSafe AI Gateway (the middleware)", "#0F766E",
          "Owns reliability: one API, timeouts, retries, budget limit, fallback, answer "
          "checking and a request log with no message text or secrets."),
         ("AI provider", "#0D9488",
-         "Owns the intelligence: a real model (Groq) or the offline fake provider. "
+         "Owns the intelligence: a real model (Groq) or the offline Simulated AI. "
          "The Help Desk never talks to it directly."),
     ]
     for index, (title, color, body) in enumerate(layers):
@@ -460,13 +530,14 @@ def main() -> None:
         provider = PROVIDER_CHOICES[choice]
 
     st.markdown(
-        '<div class="fd-hero"><h1>IT Help Desk</h1><p>Describe an IT problem in plain '
-        "words. The FailSafe AI Gateway turns it into a support ticket, even when the AI "
-        "service is down.</p></div>",
+        '<div class="fd-hero"><h1>IT Help Desk</h1><p>A separate application that office '
+        "staff use to report IT problems. It contains no AI of its own: it sends each "
+        "message to the FailSafe AI Gateway and gets back a ticket. The gateway decides "
+        "which AI answers and copes when one fails; this app keeps the tickets.</p></div>",
         unsafe_allow_html=True,
     )
     report_tab, tickets_tab, how_tab = st.tabs(
-        ["📝 Ask IT for help", "🎫 Tickets", "🧩 How this app uses the gateway"]
+        ["Ask IT for help", "Tickets", "How this app uses the gateway"]
     )
     with report_tab:
         render_report(store, provider)

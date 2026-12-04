@@ -611,8 +611,35 @@ def progress_from_line(line: str) -> int | None:
     return int(match.group(1)) if match else None
 
 
+# Settings of the running console and gateway that must not leak into a test
+# run: the tests build their own configuration.
+_DEPLOYMENT_PREFIXES = (
+    "DASHBOARD_",
+    "SERVICEDESK_",
+    "OPENAI_",
+    "SECURITY_",
+    "DATABASE_",
+    "RELIABILITY_",
+    "BUDGET_",
+    "MONITORING_",
+    "HELPDESK_",
+    "FAKE_PROVIDER_",
+    "FAULT_SIMULATOR_",
+    "LOG_",
+)
+_DEPLOYMENT_NAMES = frozenset(
+    {"APP_NAME", "ENVIRONMENT", "DEBUG", "API_PREFIX", "DEFAULT_PROVIDER",
+     "MODEL_VERSION_MANIFEST", "CORS_ORIGINS", "PORT", "RUN_MIGRATIONS"}
+)
+
+
 def _environment() -> dict[str, str]:
-    env = dict(os.environ)
+    env = {
+        name: value
+        for name, value in os.environ.items()
+        if name.upper() not in _DEPLOYMENT_NAMES
+        and not name.upper().startswith(_DEPLOYMENT_PREFIXES)
+    }
     env["UPDATE_REGRESSION_BASELINES"] = "0"
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     env["PYTHONHASHSEED"] = "0"

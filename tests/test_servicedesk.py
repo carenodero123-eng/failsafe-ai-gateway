@@ -270,3 +270,19 @@ def test_help_desk_password_screen(monkeypatch: pytest.MonkeyPatch, tmp_path: Pa
     at.button[0].click().run()
     assert not at.exception, str(at.exception)
     assert at.tabs
+
+
+def test_help_desk_and_console_offer_the_same_examples(monkeypatch: pytest.MonkeyPatch) -> None:
+    import ast
+
+    from dashboard.examples import DEFAULT_EXAMPLES
+
+    source = (ROOT / "servicedesk" / "app.py").read_text(encoding="utf-8")
+    tree = ast.parse(source)
+    examples = next(
+        ast.literal_eval(node.value)
+        for node in tree.body
+        if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "EXAMPLES"
+    )
+    desk = {name: words for name, (_, _, words) in examples.items() if words}
+    assert desk == dict(DEFAULT_EXAMPLES)

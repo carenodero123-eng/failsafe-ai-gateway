@@ -573,7 +573,10 @@ def _api_settings(database_path: Path) -> Settings:
         reliability_backoff_base_seconds=0.0,
         reliability_backoff_max_seconds=0.0,
         reliability_jitter_seconds=0.0,
-        model_version_manifest=str(ROOT / "config" / "model_versions.json"),
+        model_version_manifest=str(ROOT / "config" / "model_versions.groq.json"),
+        fault_simulator_enabled=True,
+        fake_provider_structured_output=True,
+        reliability_timeout_seconds=1.0,
     )
 
 
@@ -639,92 +642,72 @@ def test_dashboard_renders_every_view_against_live_api(
     monkeypatch.setenv("DASHBOARD_API_BASE_URL", dashboard_api)
     monkeypatch.setenv("DASHBOARD_ADMIN_API_KEY", ADMIN_KEY)
     monkeypatch.setenv("DASHBOARD_REQUEST_TIMEOUT_SECONDS", "10")
+    monkeypatch.setenv("DASHBOARD_LOCAL_TESTS", "false")
 
-    at = AppTest.from_file(
-        str(ROOT / "dashboard" / "app.py"), default_timeout=60
-    )
+    at = AppTest.from_file(str(ROOT / "dashboard" / "app.py"), default_timeout=60)
     at.run()
     assert not at.exception, str(at.exception)
-    # The dashboard opens on the project overview, with the video on it.
-    assert any("How the brief is covered" in item.value for item in at.markdown)
-    assert not any(
-        "video was not found" in warning.value for warning in at.warning
-    )
+
+    def metrics() -> dict[str, str]:
+        return {metric.label: metric.value for metric in at.metric}
 
     def open_view(page: str) -> None:
         at.switch_page(f"screens/{page}.py")
         at.run()
         assert not at.exception, str(at.exception)
 
-    open_view("overview")
-    overview_metrics = {metric.label: metric.value for metric in at.metric}
-    assert overview_metrics["Requests"] == "2"
-    assert overview_metrics["Accepted rate"] == "100.0%"
+    def click(key: str) -> None:
+        next(widget for widget in at.button if widget.key == key).click()
+        at.run()
+        assert not at.exception, str(at.exception)
 
-    open_view("how_it_works")
-    assert any("sits in between" in header.value for header in at.subheader)
+    # Overview: live state from the running gateway.
+    assert metrics()["Gateway"] == "Ready"
+    assert metrics()["Default provider"] == "Simulated AI"
 
-    open_view("providers")
-    assert at.dataframe
-    check = next(
-        widget for widget in at.button if widget.key == "check_health"
-    )
-    check.click()
+    # Try it: a ticket written by the (simulated) AI, no backup needed.
+    open_view("try_it")
+    click("try_send")
+    page_text = " ".join(item.value for item in at.markdown)
+    assert "Category" in page_text and "account access" in page_text
+    assert "written by the AI provider" in page_text
+
+    # Failure demo: an outage is retried, then the backup answers.
+    open_view("failures")
+    click("fail_outage")
+    page_text = " ".join(item.value for item in at.markdown)
+    assert "Provider down" in " ".join(item.value for item in at.subheader)
+    assert "Answered by Simulated AI" in page_text
+    circuits = at.dataframe[-1].value
+    assert "OPEN (skipped)" in set(circuits["State"])
+    click("fail_reset_circuits")
+    assert "OPEN (skipped)" not in set(at.dataframe[-1].value["State"])
+
+    # Control: swap the default provider, then reset.
+    open_view("control")
+    at.selectbox[0].set_value("faults")
+    next(b for b in at.button if "Apply" in b.label).click()
     at.run()
     assert not at.exception, str(at.exception)
-    health_metrics = {metric.label: metric.value for metric in at.metric}
-    assert health_metrics["Provider status"] == "healthy"
+    open_view("home")
+    assert metrics()["Default provider"] == "Fault simulator"
+    open_view("control")
+    click("control_reset")
+    open_view("home")
+    assert metrics()["Default provider"] == "Simulated AI"
 
-    open_view("request_history")
-    assert at.dataframe
-    assert any("Showing 1 to 2" in caption.value for caption in at.caption)
+    # Monitor: requests listed in plain words with page controls.
+    open_view("monitor")
+    assert int(metrics()["Requests"]) >= 4
+    outcomes = set(at.dataframe[1].value["Outcome"])
+    assert outcomes <= {"OK", "OK via backup", "Refused / failed"}
+    assert any("Page 1 of" in item.value for item in at.markdown)
 
-    open_view("model_versions")
-    assert at.dataframe
-
-    open_view("metrics")
-    process_metrics = {metric.label: metric.value for metric in at.metric}
-    assert process_metrics["Process requests"] == "2"
-    assert process_metrics["Accepted results"] == "2"
-
-    # Test-lab pages render without running anything until a button is pressed.
-    for page in ("scenarios", "suites", "load_test"):
-        open_view(page)
-
-    open_view("playground")
-    next(widget for widget in at.button if widget.key == "pg_send").click()
-    at.run()
-    assert not at.exception, str(at.exception)
-    assert any("answered by" in message.value for message in at.success)
-
-    open_view("api_checks")
-    next(widget for widget in at.button if widget.key == "contracts_run").click()
-    at.run()
-    assert not at.exception, str(at.exception)
-    results = {metric.label: metric.value for metric in at.metric}
-    assert results["Failed"] == "0", [frame.value for frame in at.dataframe]
-    assert int(results["Passed"]) >= 12
-
-    # Live tests: this API has no live provider, so the page explains how to enable it.
-    open_view("live_tests")
-    assert any("Live mode is OFF" in item.value for item in at.error)
-
-    # Feature tests: every live check runs against the real API.
-    open_view("features")
-    next(widget for widget in at.button if widget.key == "feat_live_all").click()
-    at.run()
-    assert not at.exception, str(at.exception)
-    badges = " ".join(item.value for item in at.markdown)
-    for title in ("Fake provider", "Timeouts", "Retries", "Budget limit"):
-        assert title in badges
-    assert "Live: passed" in badges
-    assert "Live: failed" not in badges
-
-    # Stored data: request log visible and the Excel workbook offered.
-    open_view("stored_data")
-    stored = {metric.label: metric.value for metric in at.metric}
-    assert int(stored["Requests stored"].replace(",", "")) >= 2
-    assert int(stored["Live API checks"]) >= 1
+    # Tests: live checks all pass against this gateway.
+    open_view("tests")
+    click("tests_run_checks")
+    assert metrics()["Failed"] == "0", [frame.value for frame in at.dataframe]
+    assert int(metrics()["Passed"]) >= 12
 
 
 def test_dashboard_client_enforces_admin_boundary(dashboard_api: str) -> None:

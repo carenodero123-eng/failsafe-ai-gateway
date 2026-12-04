@@ -520,8 +520,9 @@ Browser
 Streamlit process (dashboard/app.py, 127.0.0.1:8501)
   |-- dashboard/app.py         page setup, sidebar connection, grouped navigation
   |-- dashboard/screens/*.py   one small file per page (so each page is testable)
-  |-- dashboard/views/         monitor.py, lab.py, about.py page renderers
-  |-- dashboard/ui.py          theme CSS, headers, cards, shared API status
+  |-- dashboard/views/         home, try_it, failures, control, monitor, tests
+  |-- dashboard/animation.py   route and architecture animations from real replies
+  |-- dashboard/ui.py          calm theme, ticket card, shared API status
   |-- dashboard/testing.py     test-lab engine: suites, scenarios, runner, load, checks
   |-- dashboard/client.py      httpx.Client, no redirects, no ambient proxy, bounded body
   |-- dashboard/models.py      dashboard-owned Pydantic response models (extra="ignore")
@@ -534,27 +535,19 @@ FastAPI API (127.0.0.1:8000)
   `-- /api/v1/generate, /helpdesk/summarize  (test lab only, as a normal client)
 ```
 
-Pages:
+Pages (redesigned: six pages, plain language, animations drawn from real gateway replies):
 
-| Area | Page | What it does |
-|---|---|---|
-| Start here | Project overview | The project in plain words: why it is needed, what the adapter does with every request, the six building blocks, the help-desk task, how it is proven, a table mapping every part of the brief to where it is implemented and visible, and the animation video. This is the page the dashboard opens on. |
-| Start here | How it works | Architecture diagram and why the adapter is middleware rather than an application |
-| Monitor | Live monitor | KPI cards (requests, accepted rate, p50/p95, cost per request and per accepted result, failure and fallback rates), outcome donut, recent-request scatter, per-provider latency and outcome charts; **live refresh** re-fetches every 5 s |
-| Monitor | Requests | Filtered, paginated request history with status badges and provider path |
-| Monitor | Providers | Provider cards, inventory table, on-demand health check with circuit state |
-| Monitor | Model versions | Manifest inventory with lifecycle counts |
-| Monitor | Prometheus metrics | Process counters and bounded raw exposition |
-| Test lab | Feature tests | One card each for **fake provider, live provider, timeouts, retries, budget limit and deterministic fallback**. Each has a live check against the running service (real requests, or the live settings and today's spend) and a button that runs the automated tests proving that feature |
-| Test lab | Playground | Send text-generation and help-desk requests to any registered provider and see answer, route, latency, tokens, cost, retries and fallback |
-| Test lab | Failure scenarios | 14 scenarios (timeout, 429, 5xx, unavailable, garbage response, wrong identity, malformed AI output, circuit breaker, auth failure, client errors, admission, secret safety, **model version change**, healthy control), each mapped to real tests with an explanation |
-| Test lab | Test suites | Run any of 11 pytest suites, including the local CI quality gate, with live progress, per-test results, per-file chart and a run history |
-| Test lab | Load test | Send 5–200 requests with 1–20 in parallel; live latency chart, p50/p95/p99, throughput, 429 count and cost |
-| Test lab | Live API checks | 15 black-box HTTP checks of the running service, including error handling, logging and a secret-leak check |
-| Data | Stored data (Excel) | Where every record lives, browsable tables, **Download Excel workbook** and **Save to data folder** (`data/ai_adapter_results.xlsx`) with sheets for requests, test runs, feature tests, load tests and live API checks |
+| Page | What it does |
+|---|---|
+| Overview | What the gateway is, its live state (readiness, default and backup provider, requests in 24 h) and an animated diagram of applications → gateway → providers with the current default highlighted. Shows `dashboard/Assets/walkthrough.mp4` if present. |
+| Try it | Send a help-desk message (or a free-text prompt) through the gateway, choosing the provider or letting the gateway decide. Shows the ticket's five fields, an animated route read from the reply (gate checks, model approval, each provider tried, answer check) and one line of facts. The example messages can be added, edited and deleted. |
+| Failure demo | Eight cards (provider too slow, down, 429, 500, one-off glitch, wrong key, nonsense answer, slow but fine) that send a real request to the fault simulator. Each shows what the gateway should do and the animated route it actually took, plus circuit-breaker states with a reset button and a "quick demo timings" button. |
+| Control | Change the default provider, backup provider, offline fallback, timeout, attempts, circuit breaker, budget and rate limit while the gateway runs; reset to the deployment. Approve, re-version, retire or remove models on the approved list; restore the reviewed list. |
+| Monitor | Totals in plain words (OK, OK via backup, refused/failed, P50/P95, cost per accepted result), the request list with Previous/Next pages and an Excel download, and every provider's health with its circuit state. |
+| Tests | The latest GitHub Actions run (steps and result), 15 live checks against this gateway, a load burst, and, when run locally, any pytest suite. |
 
 - **Separate deployment boundary.** Dashboard environment variables are distinct from API settings because the two are different processes. Nothing in `dashboard/` imports `app.*`, so provider, persistence, and monitoring internals cannot leak into presentation code.
-- **No admin writes.** Monitoring uses only `GET` endpoints. `ApiClient.probe` accepts `GET` and exactly two `POST` paths (`/generate`, `/helpdesk/summarize`), and the only extra header it allows is a validated `X-Request-ID`. There are no provider-switching, budget, key, or configuration calls.
+- **Narrow admin changes.** Monitoring uses `GET` endpoints. `ApiClient.probe` sends only `GET` and the two business `POST` requests. The only admin changes the console can make are the live operator controls (`/admin/runtime`) and edits to the approved model list (`/model-versions`), each checked against a fixed allow-list in `dashboard/client.py`, and each with a reset to the deployed configuration. It cannot change keys, URLs, the database or deployed files.
 - **Safe test execution.** Test suites and scenarios come from a fixed catalogue in `dashboard/testing.py`; every command is `python -m pytest|ruff|compileall` with fixed arguments, run without a shell, with a 10-minute timeout and bounded output. `UPDATE_REGRESSION_BASELINES=0` is forced, so the dashboard can never rewrite baselines. When the deployment has no `tests/` folder (for example the Docker image), the test pages say so instead of failing.
 - **Reachability gate.** On every rerun the sidebar calls `/health/live` and `/health/ready` and shows API status pills. Pages that need the API stop with a start-the-API hint when it is unreachable; the test-suite, scenario, and About pages still work offline.
 - **Strict outbound configuration.** `DASHBOARD_API_BASE_URL` must be an absolute HTTP(S) origin with no credentials, query, fragment, or path. Remote plain HTTP is allowed but warns. The client sets `trust_env=False` (no ambient proxy credentials), `follow_redirects=False` (no key forwarding to another origin), and a bounded timeout.
@@ -729,14 +722,17 @@ C:\AI ADAPTER PRJCT\
 │  ├─ models.py                     # dashboard-owned response models
 │  ├─ formatting.py                 # percent/USD/latency/count/UTC display helpers
 │  ├─ metrics.py                    # bounded Prometheus text parser + process summary
-│  ├─ client.py                     # HTTP client: read-only admin calls + test-lab probes
+│  ├─ client.py                     # HTTP client: admin reads, allow-listed live controls, request probes
 │  ├─ testing.py                    # test-lab engine: features, suites, scenarios, runner, load, checks, result stores
 │  ├─ storage.py                    # Excel workbook export (openpyxl)
 │  ├─ ui.py                         # theme CSS, headers, cards, shared API status
-│  ├─ video_player.py               # custom HTML5 player for the project video
-│  ├─ views\                        # about.py, monitor.py, features.py, lab.py, data.py page renderers
+│  ├─ animation.py                  # animated route/architecture diagrams from real replies
+│  ├─ examples.py                   # editable example help-desk messages
+│  ├─ ci.py                         # latest GitHub Actions result for the Tests page
+│  ├─ access.py                     # optional password gate (DASHBOARD_PASSWORD)
+│  ├─ views\                        # home, try_it, failures, control, monitor, tests page renderers
 │  ├─ screens\                      # one thin file per dashboard page
-│  ├─ Assets\                       # resilient_ai_adapter_sound.mp4
+│  ├─ Assets\                       # optional walkthrough.mp4 shown on the Overview page
 │  └─ app.py                        # Streamlit entry point, sidebar, grouped navigation
 ├─ tests\
 │  ├─ conftest.py

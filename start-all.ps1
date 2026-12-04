@@ -1,5 +1,5 @@
 # =====================================================================
-#  AI ADAPTER - PRESENTATION LAUNCHER
+#  FAILSAFE AI GATEWAY - PRESENTATION LAUNCHER
 #
 #  One command opens five labelled PowerShell windows:
 #      1 - SERVER         the FastAPI gateway          http://127.0.0.1:8000
@@ -29,7 +29,7 @@ $ProjectRoot = $PSScriptRoot
 Set-Location $ProjectRoot
 try { $Host.UI.RawUI.WindowTitle = "0 - LAUNCHER" } catch { }
 
-Write-Host "Starting AI Adapter (presentation mode)..." -ForegroundColor Cyan
+Write-Host "Starting FailSafe AI Gateway (presentation mode)..." -ForegroundColor Cyan
 
 # ---------------------------------------------------------------------
 # Step 1: Check the virtual environment exists.
@@ -81,6 +81,16 @@ $liveSettings = @{
     HELPDESK_MAX_TOKENS            = "1024"  # reasoning models need more room
 }
 
+# Demonstration features, on in both modes: the offline Simulated AI writes
+# proper ticket JSON, and the "faults" provider acts out provider failures for
+# the console's Failure demo page. Their models are listed in the Groq manifest.
+$demoSettings = @{
+    FAKE_PROVIDER_STRUCTURED_OUTPUT = "true"
+    FAULT_SIMULATOR_ENABLED         = "true"
+    MODEL_VERSION_MANIFEST          = $LiveManifest
+    RELIABILITY_TIMEOUT_SECONDS     = "10"
+}
+
 # Opens a new PowerShell window with a title, running one script.
 # -NoExit keeps the window open so errors stay visible.
 function Start-DemoWindow {
@@ -96,6 +106,7 @@ function Start-DemoWindow {
 # (it inherits them), then cleared so no other window gets the key.
 # ---------------------------------------------------------------------
 Write-Host ""
+foreach ($name in $demoSettings.Keys) { Set-Item "Env:$name" $demoSettings[$name] }
 if ($liveMode) {
     Write-Host "Window 1: SERVER (live mode: fake + real Groq provider)" -ForegroundColor Yellow
     foreach ($name in $liveSettings.Keys) { Set-Item "Env:$name" $liveSettings[$name] }
@@ -107,6 +118,7 @@ else {
 Start-DemoWindow -Title "1 - SERVER (API on port 8000)" -Script "$ProjectRoot\scripts\run-dev.ps1"
 
 foreach ($name in $liveSettings.Keys) { Remove-Item "Env:$name" -ErrorAction SilentlyContinue }
+foreach ($name in $demoSettings.Keys) { Remove-Item "Env:$name" -ErrorAction SilentlyContinue }
 $key = $null
 $secure = $null
 

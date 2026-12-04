@@ -172,6 +172,16 @@ def test_runner_never_updates_regression_baselines(monkeypatch: pytest.MonkeyPat
     assert "PYTEST_ADDOPTS" not in env
 
 
+def test_runner_hides_console_and_gateway_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in ("DASHBOARD_PASSWORD", "DASHBOARD_ADMIN_API_KEY", "OPENAI_API_KEY",
+                 "SECURITY_API_KEYS", "DATABASE_URL", "PORT", "SERVICEDESK_PASSWORD"):
+        monkeypatch.setenv(name, "x" * 20)
+    env = testing._environment()
+    assert not {"DASHBOARD_PASSWORD", "DASHBOARD_ADMIN_API_KEY", "OPENAI_API_KEY",
+                "SECURITY_API_KEYS", "DATABASE_URL", "PORT", "SERVICEDESK_PASSWORD"} & set(env)
+    assert "PATH" in env or "Path" in env
+
+
 # --------------------------------------------------------------------------
 # Load engine
 # --------------------------------------------------------------------------
@@ -368,45 +378,108 @@ def test_excel_workbook_has_one_styled_sheet_per_table(tmp_path: Path) -> None:
 
 
 # --------------------------------------------------------------------------
-# Live tests page logic, against a stand-in client
+# Route animation: read from real gateway replies
 # --------------------------------------------------------------------------
 
 
-class _StubClient:
-    def __init__(self, *, fallback: bool = False) -> None:
-        self.fallback = fallback
-
-    def provider_health(self, provider: str):
-        from dashboard.models import ProviderHealthReport
-
-        return ProviderHealthReport(provider=provider, status="healthy", latency_ms=120.0)
-
-    def _answer(self) -> dict:
-        tried = ["openai", "fake"] if self.fallback else ["openai"]
-        return {
-            "provider": "fake" if self.fallback else "openai",
-            "providers_tried": tried,
-            "fallback_used": self.fallback,
-            "content": "The AI gateway is online.",
-            "usage": {"total_tokens": 42},
-            "cost_usd": 0.00002,
-        }
-
-    def generate(self, prompt: str, **kwargs) -> testing.Probe:
-        return testing.Probe(200, self._answer(), "", 400.0)
-
-    def summarize_message(self, message: str, **kwargs) -> testing.Probe:
-        body = {**self._answer(), "extraction": "provider", "missing_fields": [], "total_tokens": 99}
-        return testing.Probe(200, body, "", 900.0)
+def _titles(stages):
+    return [(stage.title, stage.tone) for stage in stages]
 
 
-def test_live_tests_pass_only_when_the_real_model_answered() -> None:
-    from dashboard.views.live import _run_tests
+def test_route_for_a_normal_ticket() -> None:
+    from dashboard.animation import route_stages
 
-    results = _run_tests(_StubClient(), "openai/gpt-oss-120b")
-    assert [row["Result"] for row in results] == ["pass", "pass", "pass"]
-    assert "real model" in results[1]["Detail"]
+    body = {"selected_provider": "openai", "provider": "openai", "providers_tried": ["openai"],
+            "retry_count": 0, "extraction": "provider", "missing_fields": []}
+    stages = route_stages("helpdesk", 200, body)
+    assert _titles(stages)[-3:] == [
+        ("Provider: Groq (live AI)", "ok"), ("Answer check", "ok"), ("Reply", "ok"),
+    ]
 
-    # If the fallback answered, the live tests must not claim success.
-    results = _run_tests(_StubClient(fallback=True), None)
-    assert [row["Result"] for row in results] == ["pass", "fail", "fail"]
+
+def test_route_shows_retries_and_the_backup() -> None:
+    from dashboard.animation import route_stages
+
+    body = {"selected_provider": "faults", "provider": "fake", "providers_tried": ["faults", "fake"],
+            "retry_count": 2, "fallback_used": True, "fallback_reason": "provider_unavailable",
+            "extraction": "provider", "missing_fields": []}
+    stages = route_stages("helpdesk", 200, body)
+    failed = next(s for s in stages if s.title == "Provider: Fault simulator")
+    assert failed.tone == "bad" and "could not be reached" in failed.detail
+    assert "2 retries" in failed.detail
+    assert ("Backup: Simulated AI", "ok") in _titles(stages)
+
+
+def test_route_shows_rule_based_extraction() -> None:
+    from dashboard.animation import route_stages
+
+    body = {"selected_provider": "faults", "provider": "faults", "providers_tried": ["faults"],
+            "retry_count": 0, "extraction": "deterministic", "extraction_reason": "ai_invalid_json",
+            "missing_fields": ["priority"]}
+    stages = route_stages("helpdesk", 200, body)
+    check = next(s for s in stages if s.title == "Answer check")
+    assert check.tone == "warn" and "rules filled the ticket" in check.detail
+    assert "1 field(s) left empty" in stages[-1].detail
+
+
+def test_route_stops_at_the_gate_or_model_check() -> None:
+    from dashboard.animation import route_stages
+
+    refused = route_stages("helpdesk", 429, {"error": {"code": "rate_limit_exceeded"}})
+    assert _titles(refused) == [("Application", "info"), ("Gate checks", "bad"), ("Reply", "bad")]
+    retired = route_stages("generate", 400, {"error": {"code": "model_retired"}})
+    assert ("Model approval", "bad") in _titles(retired)
+
+
+def test_route_html_escapes_text() -> None:
+    from dashboard.animation import Stage, architecture_html, route_html
+
+    page = route_html([Stage("<b>x</b>", "<script>alert(1)</script>", "ok")])
+    assert "<script>alert" not in page and "&lt;script&gt;" in page
+    assert "default" in architecture_html("openai", ["openai", "fake", "faults"])
+
+
+def test_examples_can_be_edited_and_reset(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from dashboard import examples
+
+    monkeypatch.setenv("DASHBOARD_DATA_DIR", str(tmp_path))
+    assert len(examples.load_examples()) == len(examples.DEFAULT_EXAMPLES)
+    examples.save_examples([
+        {"name": "Mouse", "message": "My mouse stopped working this morning."},
+        {"name": "Too short", "message": "hi"},
+        {"name": "Mouse", "message": "Duplicate name is dropped."},
+    ])
+    assert examples.load_examples() == [
+        {"name": "Mouse", "message": "My mouse stopped working this morning."}
+    ]
+    examples.reset_examples()
+    assert len(examples.load_examples()) == len(examples.DEFAULT_EXAMPLES)
+
+
+def test_client_refuses_admin_changes_outside_the_allow_list() -> None:
+    import httpx
+
+    seen = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append((request.method, request.url.path))
+        return httpx.Response(200, json={"effective": {}, "models": []})
+
+    client = ApiClient(
+        DashboardSettings(api_base_url="http://api.test", admin_api_key=SecretStr("a" * 32)),
+        transport=httpx.MockTransport(handler),
+    )
+    client.reset_circuits()
+    client.change_runtime({"timeout_seconds": 3})
+    client.remove_model("openai", "openai/gpt-oss-20b")
+    assert seen == [
+        ("POST", "/api/v1/admin/runtime/circuits/reset"),
+        ("PATCH", "/api/v1/admin/runtime"),
+        ("DELETE", "/api/v1/model-versions/openai/openai/gpt-oss-20b"),
+    ]
+    for bad in (lambda: client._control("POST", "/admin/keys"),
+                lambda: client._control("DELETE", "/requests"),
+                lambda: client.remove_model("openai", "../secrets")):
+        with pytest.raises(DashboardApiError):
+            bad()
+    assert len(seen) == 3
