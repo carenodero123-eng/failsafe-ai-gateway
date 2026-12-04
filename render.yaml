@@ -1,4 +1,4 @@
-# Render Blueprint: the gateway API, its operations console, the IT Help Desk
+# Render Blueprint for the FailSafe AI Gateway: the gateway API, its operations console, the IT Help Desk
 # example application and a PostgreSQL database.
 #
 # In Render: New > Blueprint > pick this repository. Render reads this file
@@ -10,9 +10,9 @@
 # (about 30-60 seconds). Open the API URL first, then the console.
 
 databases:
-  - name: ai-adapter-db
+  - name: failsafe-gateway-db
     plan: free
-    databaseName: ai_adapter
+    databaseName: failsafe_gateway
     user: adapter
 
 services:
@@ -20,7 +20,7 @@ services:
   # Gateway API (FastAPI). Default Docker target of ./Dockerfile.
   # ------------------------------------------------------------------
   - type: web
-    name: ai-adapter-api
+    name: failsafe-gateway-api
     runtime: docker
     plan: free
     dockerfilePath: ./Dockerfile
@@ -32,6 +32,9 @@ services:
         value: "8000"
       - key: ENVIRONMENT
         value: production
+      # Display name in the API's health responses and /docs page.
+      - key: APP_NAME
+        value: FailSafe AI Gateway
       - key: DEBUG
         value: "false"
       - key: LOG_LEVEL
@@ -48,7 +51,7 @@ services:
         value: "true"
       - key: DATABASE_URL
         fromDatabase:
-          name: ai-adapter-db
+          name: failsafe-gateway-db
           property: connectionString
       - key: DATABASE_AUTO_CREATE
         value: "false"
@@ -84,7 +87,7 @@ services:
       - key: GATEWAY_PUBLIC_HOST
         fromService:
           type: web
-          name: ai-adapter-api
+          name: failsafe-gateway-api
           envVarKey: RENDER_EXTERNAL_HOSTNAME
 
   # ------------------------------------------------------------------
@@ -92,7 +95,7 @@ services:
   # suite included so every test-lab feature works online.
   # ------------------------------------------------------------------
   - type: web
-    name: ai-adapter-dashboard
+    name: failsafe-gateway-console
     runtime: docker
     plan: free
     dockerfilePath: ./deploy/dashboard.Dockerfile
@@ -106,14 +109,14 @@ services:
       - key: DASHBOARD_API_BASE_URL
         fromService:
           type: web
-          name: ai-adapter-api
+          name: failsafe-gateway-api
           envVarKey: GATEWAY_PUBLIC_HOST
       - key: DASHBOARD_API_PREFIX
         value: /api/v1
       - key: DASHBOARD_ADMIN_API_KEY
         fromService:
           type: web
-          name: ai-adapter-api
+          name: failsafe-gateway-api
           envVarKey: SECURITY_ADMIN_API_KEYS
       # Sign-in password for the console (at least 8 characters). Required:
       # without it the console refuses to open.
@@ -133,7 +136,7 @@ services:
   # IT Help Desk: an example application that uses the gateway.
   # ------------------------------------------------------------------
   - type: web
-    name: ai-adapter-servicedesk
+    name: failsafe-servicedesk
     runtime: docker
     plan: free
     dockerfilePath: ./deploy/servicedesk.Dockerfile
@@ -146,12 +149,12 @@ services:
       - key: SERVICEDESK_GATEWAY_URL
         fromService:
           type: web
-          name: ai-adapter-api
+          name: failsafe-gateway-api
           envVarKey: GATEWAY_PUBLIC_HOST
       - key: SERVICEDESK_API_KEY
         fromService:
           type: web
-          name: ai-adapter-api
+          name: failsafe-gateway-api
           envVarKey: SECURITY_API_KEYS
       # Sign-in password for the Help Desk. Required on Render.
       - key: SERVICEDESK_PASSWORD

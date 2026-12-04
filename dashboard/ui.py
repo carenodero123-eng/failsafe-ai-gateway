@@ -21,7 +21,7 @@ from dashboard.models import HealthStatus, ReadinessStatus
 
 SETTINGS_KEY = "_dashboard_settings"
 STATUS_KEY = "_dashboard_status"
-GITHUB_URL = "https://github.com/carenodero123-eng/AI-ADAPTER"
+GITHUB_URL = "https://github.com/carenodero123-eng/failsafe-ai-gateway"
 
 # Vivid accents, all readable with white text and on white backgrounds.
 ACCENTS = {

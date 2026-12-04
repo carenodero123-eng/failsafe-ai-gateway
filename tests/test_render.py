@@ -33,24 +33,25 @@ def _env(block: str, key: str) -> str:
 
 
 def test_blueprint_defines_database_and_three_web_services() -> None:
-    assert "name: ai-adapter-db" in BLUEPRINT
-    for name in ("ai-adapter-api", "ai-adapter-dashboard", "ai-adapter-servicedesk"):
+    assert "name: failsafe-gateway-db" in BLUEPRINT
+    for name in ("failsafe-gateway-api", "failsafe-gateway-console", "failsafe-servicedesk"):
         assert f"name: {name}\n" in BLUEPRINT
 
 
 def test_each_service_builds_its_own_dockerfile() -> None:
-    assert "dockerfilePath: ./Dockerfile" in _service("ai-adapter-api")
-    assert "dockerfilePath: ./deploy/dashboard.Dockerfile" in _service("ai-adapter-dashboard")
+    assert "dockerfilePath: ./Dockerfile" in _service("failsafe-gateway-api")
+    assert "dockerfilePath: ./deploy/dashboard.Dockerfile" in _service("failsafe-gateway-console")
     assert "dockerfilePath: ./deploy/servicedesk.Dockerfile" in _service(
-        "ai-adapter-servicedesk"
+        "failsafe-servicedesk"
     )
     # Render cannot pick a stage, so nothing relies on a dockerCommand override.
     assert "dockerCommand" not in BLUEPRINT
 
 
 def test_api_runs_in_production_with_generated_keys_and_no_secret_values() -> None:
-    api = _service("ai-adapter-api")
+    api = _service("failsafe-gateway-api")
     assert "value: production" in _env(api, "ENVIRONMENT")
+    assert "FailSafe AI Gateway" in _env(api, "APP_NAME")
     assert '"true"' in _env(api, "SECURITY_REQUIRE_AUTH")
     assert "generateValue: true" in _env(api, "SECURITY_API_KEYS")
     assert "generateValue: true" in _env(api, "SECURITY_ADMIN_API_KEYS")
@@ -60,7 +61,7 @@ def test_api_runs_in_production_with_generated_keys_and_no_secret_values() -> No
 
 
 def test_groq_settings_match_the_groq_manifest() -> None:
-    api = _service("ai-adapter-api")
+    api = _service("failsafe-gateway-api")
     manifest = (ROOT / "config" / "model_versions.groq.json").read_text(encoding="utf-8")
     models = _env(api, "OPENAI_MODELS").split("value:")[1].strip().split(",")
     for model in models:
@@ -69,13 +70,13 @@ def test_groq_settings_match_the_groq_manifest() -> None:
 
 
 def test_console_and_help_desk_are_wired_to_the_api_and_password_protected() -> None:
-    console = _service("ai-adapter-dashboard")
+    console = _service("failsafe-gateway-console")
     assert "envVarKey: GATEWAY_PUBLIC_HOST" in _env(console, "DASHBOARD_API_BASE_URL")
     assert "envVarKey: SECURITY_ADMIN_API_KEYS" in _env(console, "DASHBOARD_ADMIN_API_KEY")
     assert "sync: false" in _env(console, "DASHBOARD_PASSWORD")
     assert '"true"' in _env(console, "DASHBOARD_REQUIRE_PASSWORD")
 
-    desk = _service("ai-adapter-servicedesk")
+    desk = _service("failsafe-servicedesk")
     assert "envVarKey: GATEWAY_PUBLIC_HOST" in _env(desk, "SERVICEDESK_GATEWAY_URL")
     # The Help Desk is an ordinary consumer: user key, never the admin key.
     assert "envVarKey: SECURITY_API_KEYS" in _env(desk, "SERVICEDESK_API_KEY")
@@ -107,7 +108,7 @@ def test_help_desk_image_ships_only_its_own_code() -> None:
 
 @pytest.mark.parametrize("convert", [with_default_scheme, servicedesk_scheme])
 def test_bare_render_host_becomes_https(convert) -> None:
-    assert convert("ai-adapter-api.onrender.com") == "https://ai-adapter-api.onrender.com"
+    assert convert("failsafe-gateway-api.onrender.com") == "https://failsafe-gateway-api.onrender.com"
     assert convert(" http://127.0.0.1:8000 ") == "http://127.0.0.1:8000"
     assert convert("") == ""
 
