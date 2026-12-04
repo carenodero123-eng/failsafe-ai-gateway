@@ -1,8 +1,7 @@
 """Example help-desk messages for demonstrations, editable from the console.
 
-The defaults are the same everyday IT problems the IT Help Desk application
-offers (same names, same words), so both screens tell the same story. Edits
-are saved in the console's data folder (``DASHBOARD_DATA_DIR``); on a free hosted instance that folder is
+The defaults are everyday IT fault reports from office staff. Edits are
+saved in the console's data folder (``DASHBOARD_DATA_DIR``); on a free hosted instance that folder is
 temporary, and the defaults return after a restart.
 """
 

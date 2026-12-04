@@ -9,7 +9,7 @@ The finished system will route application requests across multiple AI providers
 > **Current status: STAGE M complete — all planned stages A–M are implemented.**  
 > Stage A provides the application foundation. Stage B adds the provider contract, provider registry, deterministic local fake provider, provider-management API, normalized generation endpoint, and provider error taxonomy. Stage C adds a live OpenAI chat-completions adapter behind the same contract, with validated configuration, normalized error mapping, health checks, and secret-safe handling. Stage D adds per-attempt timeouts, bounded retries with exponential backoff and jitter, per-provider circuit breakers, secondary-provider switching, and a deterministic local fallback, all orchestrated by a provider-independent reliability layer. Stage E adds bearer-key authentication with user/admin roles, admin-protected provider management, fixed-window rate limiting, concurrency-safe per-request/daily/monthly budget reservations with provider-specific pricing, cost reporting, and a risk-focused request summary log. Stage F adds an industrial help-desk summarizer that returns a Pydantic-validated structured summary, uses strict JSON validation for AI output, and falls back to deterministic rule-based extraction when the AI response is unusable, without inventing unknown values. Stage G adds asynchronous SQLAlchemy persistence with Alembic migrations, a metadata-only request-log table for generation and fault requests (including normalized failures), and admin-only request-history endpoints with filters and pagination. Stage H adds a deterministic, test-only fault-injection matrix covering provider timeouts, rate limits, server failures, invalid responses, identity mismatches, terminal client errors, malformed AI output, circuit breaking, fallback, admission failures, persistence metadata, and secret-leak checks. Stage I adds a validated model-version manifest and catalog that fails startup closed when configured models lack safe release metadata, an admin-only model inventory endpoint, readiness integration, and a deterministic golden-contract regression suite with an explicit baseline-update workflow. Stage J adds a GitHub Actions quality gate and an equivalent Windows-local runner: byte-compilation, Ruff static analysis, the full pytest suite, the fault matrix, the regression suite, and a check that committed baselines were not rewritten. Stage K adds bounded cost/latency reporting over persisted request logs (p50, p95, average, success/degraded/error rates, provider failure and fallback rates, cost per request, and cost per accepted result) plus an admin-protected Prometheus text endpoint fed by a process-local collector with bounded labels. Stage L adds a separate, read-only Streamlit operations dashboard that talks to the admin API over HTTP, with live/readiness status, windowed cost and latency reporting, provider inventory and health checks, filtered request history, model-version inventory, and a bounded Prometheus exposition viewer. Stage M adds a multi-stage Dockerfile with hardened API and dashboard targets, a PostgreSQL-backed Compose stack with migrations and health-gated startup, a secret-generating PowerShell demo with deterministic teardown, and an HTTP end-to-end verifier covering readiness, both business paths, authorization, failure handling, monitoring, metrics, history, model inventory, and the dashboard.
 >
-> Docker is not installed on the development host, so images were not built there. Deployment files are covered by contract tests, and `docker compose config` runs automatically when a Docker CLI is available. The images are built and run on Render (see [Live demo](#live-demo)), where the API, console and Help Desk containers run against PostgreSQL.
+> Docker is not installed on the development host, so images were not built there. Deployment files are covered by contract tests, and `docker compose config` runs automatically when a Docker CLI is available. The images are built and run on Render (see [Live demo](#live-demo)), where the API and console containers run against PostgreSQL.
 
 
 ## Live demo
@@ -20,11 +20,9 @@ The whole system runs on [Render](https://render.com), built from this repositor
 |---|---|---|
 | Gateway API | https://failsafe-gateway-api.onrender.com | The middleware itself. It serves programs, not people: the address shows a short JSON overview, and [`/health/ready`](https://failsafe-gateway-api.onrender.com/health/ready) shows its readiness checks. Business endpoints require an API key. |
 | Operations console | https://failsafe-gateway-console.onrender.com | Monitoring and the browser test lab: failure scenarios, pytest suites, load bursts and live API checks. |
-| IT Help Desk | https://failsafe-servicedesk.onrender.com | An example application that uses the gateway to turn plain-language IT problems into structured tickets. |
 
-- **Passwords:** the console and the Help Desk each ask for a password, provided separately to reviewers.
+- **Password:** the console asks for a password, provided separately to reviewers.
 - **Wake-up:** free instances sleep after about 15 minutes idle. Open the API address first and allow 30–60 seconds for the first response.
-- **Help Desk tickets** are kept in a temporary file and are cleared whenever that service restarts.
 - **Live AI** comes from Groq (`llama-3.3-70b-versatile`) through the gateway's OpenAI-compatible provider. Every response states which provider answered and whether fallback was used.
 - **Test speed:** the full test suite takes much longer in the hosted console than on a laptop, because a free instance has a tenth of a CPU.
 
@@ -32,7 +30,7 @@ The whole system runs on [Render](https://render.com), built from this repositor
 
 [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/carenodero123-eng/failsafe-ai-gateway)
 
-No Render and no installation: GitHub starts a private cloud computer in the browser, installs the project and starts the gateway, the console and the IT Help Desk. On the repository page choose **Code → Codespaces → Create codespace on main** (or use the button above). After a few minutes the console opens in a new tab; the Help Desk is on port 8502 in the **PORTS** tab.
+No Render and no installation: GitHub starts a private cloud computer in the browser, installs the project and starts the gateway and the console. On the repository page choose **Code → Codespaces → Create codespace on main** (or use the button above). After a few minutes the console opens in a new tab (or open port 8501 in the **PORTS** tab).
 
 - Inside the Codespace there are no passwords or API keys: it is private to whoever opened it.
 - The offline Simulated AI and the fault simulator work straight away. For live AI, add a Codespaces secret named `GROQ_API_KEY` (GitHub → Settings → Codespaces → Secrets) and rebuild or restart the Codespace.
@@ -43,10 +41,10 @@ No Render and no installation: GitHub starts a private cloud computer in the bro
 ### Deploying your own copy
 
 1. In Render choose **New → Blueprint**, select this repository, branch `main`, Blueprint path `render.yaml`.
-2. Enter the values Render asks for: `DASHBOARD_PASSWORD` (8+ characters), `SERVICEDESK_PASSWORD`, and optionally a Groq key as `OPENAI_API_KEY`. Without a key the gateway runs on its deterministic offline provider.
-3. Click **Apply**. Render creates the API, the console, the Help Desk and a PostgreSQL database, runs the migrations, and generates the API keys and passes them between the services itself. You never type an API key.
+2. Enter the values Render asks for: `DASHBOARD_PASSWORD` (8+ characters) and optionally a Groq key as `OPENAI_API_KEY`. Without a key the gateway runs on its deterministic offline provider.
+3. Click **Apply**. Render creates the API, the console and a PostgreSQL database, runs the migrations, and generates the API keys and passes them between the services itself. You never type an API key.
 
-If Render has to give the API a different address (for example, because the name is taken), set `DASHBOARD_API_BASE_URL` on the console and `SERVICEDESK_GATEWAY_URL` on the Help Desk to that address under each service's **Environment** tab.
+If Render has to give the API a different address (for example, because the name is taken), set `DASHBOARD_API_BASE_URL` on the console to that address under its **Environment** tab.
 
 ---
 
@@ -93,7 +91,6 @@ If Render has to give the API a different address (for example, because the name
 | Dashboard data safety | Complete (L) | Boundary-validated API models, bounded metrics parsing, XSS-safe rendering, admin key held in process memory only |
 | Monitoring dashboard | Complete (L) | Overview with optional 5-second live refresh and charts, requests, providers, model versions, and Prometheus metrics |
 | Browser test lab | Complete | Feature tests (fake, live, timeouts, retries, budget, fallback), playground requests, 14 failure scenarios, 11 pytest suites incl. a local CI gate, load testing, and 15 live API checks, all run from the dashboard |
-| Example application | Complete | **IT Help Desk** (`servicedesk/`, port 8502): a separate app that uses the gateway to turn staff help-desk messages into tickets |
 | Stored data and Excel export | Complete | Request log and every dashboard test result viewable in the browser and exported as one styled `.xlsx` workbook |
 | Operational settings API | Complete | Admin-only `GET /api/v1/system/settings`: timeouts, retries, circuit breaker, fallback, budget limits with today's spend, rate limit; no secrets |
 | Container images | Complete (M) | Multi-stage Dockerfile with shared non-root runtime and separate API/dashboard targets |
@@ -102,7 +99,7 @@ If Render has to give the API a different address (for example, because the name
 | Automated database migration | Complete (M) | API entrypoint runs `alembic upgrade head` with bounded retries before serving |
 | Deployment demonstration | Complete (M) | `scripts\demo.ps1` generates random local secrets, starts the stack, verifies it, and tears it down |
 | End-to-end verification | Complete (M) | HTTP verifier covers readiness, generation, fault extraction, error paths, auth, monitoring, metrics, history, models, and dashboard |
-| Tests | Complete | **375 passed, 1 skipped**, including 36 help-desk AI feature, 7 example-application (IT Help Desk), 31 fault-matrix, 26 Stage I regression/model-version, 7 Stage J CI contract, 15 Stage K monitoring, 29 dashboard UI/client, 18 dashboard test-lab, 2 operational-settings, and 16 Stage M deployment contract tests (15 passed, 1 conditional skip); the skipped test validates `docker compose config` when a Docker CLI is present |
+| Tests | Complete | **422 tests (421 passed, 1 skipped when Docker is absent)**, including the fault-injection matrix, regression baselines, live operator controls and fault simulator, console, Render and CI contracts |
 
 ### Deliberately not in Stages C–M
 
@@ -547,25 +544,21 @@ FastAPI API (127.0.0.1:8000)
   `-- /api/v1/generate, /helpdesk/summarize  (test lab only, as a normal client)
 ```
 
-Pages, grouped in the sidebar (short text; route animations are drawn from real gateway replies):
+Pages, laid out exactly like the project brief:
 
-| Group | Page | What it does |
+| Group | Page | What it shows and runs |
 |---|---|---|
-| Start here | Project overview | Why the gateway is needed, the six building blocks, and where each part of the brief can be seen. Shows `dashboard/Assets/walkthrough.mp4` if present. |
-| Start here | How it works | Animated diagram (applications → gateway → providers, current default highlighted), the five steps every request passes, and why it is middleware. |
-| Monitor | Live monitor | Requests, OK / OK via backup / refused-or-failed, P50/P95, retries, cost per accepted result, per provider. |
-| Monitor | Requests | Every request in plain words, with Previous/Next pages and an Excel download. |
-| Monitor | Providers | Each provider's health and circuit state, with a hint when the Groq key is rejected. |
-| Test lab | Feature tests | One card per building block (fake provider, live provider, timeouts, retries, budget, fallback), each with a live check on the running gateway (timeouts, retries and fallback use the fault simulator) and, locally, its automated tests. |
-| Test lab | Playground | Send a help-desk message or a free-text prompt to a chosen provider or the gateway's default; see the route, the ticket and one line of facts. Example messages can be added, edited and deleted. |
-| Test lab | Failure scenarios | Eight fault-simulator cases (too slow, down, 429, 500, glitch, wrong key, nonsense answer, slow), circuit-breaker states and reset, quick demo timings. |
-| Test lab | Test suites | The latest GitHub Actions run; locally, any pytest suite. |
-| Test lab | Load test | A burst of requests: P50/P95 and 429s. |
-| Test lab | Live API checks | 15 black-box HTTP checks of the running gateway. |
-| Settings | Gateway settings | Default/backup provider, offline fallback, timeout, attempts, circuit breaker, budget, rate limit, live, with reset. |
-| Settings | Model versions | Approve, re-version, retire or remove models; restore the reviewed list. |
-
-The IT Help Desk (`servicedesk/`) is an optional, separate example application; the console does not need it.
+| Project | Overview | The problem and the solution in plain words, an animated diagram, and a table mapping every requirement in the brief to its page. |
+| M4 | Adapter | One interface, two providers: live checks for the local fake and the live provider, the same fault report sent to each, and a one-click swap of the default provider. |
+| M4 | Reliability | Live checks for timeouts, retries, the budget limit and the deterministic fallback (via the fault simulator), and the settings that control them. |
+| M4 | AI feature | A fault report summarised into five fixed fields through the adapter, with the route the request took. Example reports can be added, edited and deleted. |
+| M4 | Request log | Every request's metadata, and a live check that a secret sent in a request never appears in the log. |
+| M4 | Model changes | Retire a model and see requests refused, restore it; approve, re-version or remove models. |
+| M5 | Fault injection | Eight live fault-simulator cases with the recovery route and circuit-breaker states. |
+| M5 | Tests | The four test kinds in the brief (timeouts, bad JSON, rate limit, model change), each run live and, locally, as automated tests. |
+| M5 | Regression & CI gate | The latest GitHub Actions run; locally, rerun the regression suite or the whole CI gate. |
+| M6 | Latency (P50, P95) | P50/P95 overall and per provider, plus a load burst to generate traffic. |
+| M6 | Cost per accepted result | Total spend divided by accepted results, overall and per provider. |
 
 - **Separate deployment boundary.** Dashboard environment variables are distinct from API settings because the two are different processes. Nothing in `dashboard/` imports `app.*`, so provider, persistence, and monitoring internals cannot leak into presentation code.
 - **Narrow admin changes.** Monitoring uses `GET` endpoints. `ApiClient.probe` sends only `GET` and the two business `POST` requests. The only admin changes the console can make are the live operator controls (`/admin/runtime`) and edits to the approved model list (`/model-versions`), each checked against a fixed allow-list in `dashboard/client.py`, and each with a reset to the deployed configuration. It cannot change keys, URLs, the database or deployed files.
@@ -577,22 +570,6 @@ The IT Help Desk (`servicedesk/`) is an optional, separate example application; 
 - **Secret handling.** The admin key is a `SecretStr`. Environment configuration is preferred; when absent, the sidebar accepts a masked key that lives only in process memory for the running session. It is sent only to the configured API origin, never placed in URLs or query strings, and never logged.
 - **Theme.** `.streamlit/config.toml` sets a colourful light theme with a deep indigo sidebar; page headers use a violet-blue-teal gradient and KPI cards cycle through accent colours.
 - **Local result stores.** Test-lab results are kept as JSON in `data/dashboard_*.json` (newest 1,000 rows each; set `DASHBOARD_DATA_DIR` to use another folder, as the tests do). The Excel export uses `openpyxl`.
-
-### Example application built on the gateway: IT Help Desk
-
-`servicedesk/` is a small, separate Streamlit application (port 8502) that **uses** the gateway, to show the difference between an application and the middleware underneath it.
-
-```text
-Office staff  ->  IT Help Desk (application, :8502)  ->  FailSafe AI Gateway (:8000)  ->  AI provider
-                  owns users, tickets, its own DB         owns reliability                  owns the model
-```
-
-- **Ask IT for help.** Staff describe an IT problem in plain words. `servicedesk/gateway.py` posts it to `POST /api/v1/helpdesk/summarize` and gets ticket fields back (category, priority, affected system, summary, suggested action); that file is the only place the application touches AI.
-- **Tickets.** Tickets live in the application's own SQLite database (`data/servicedesk.db`, or `SERVICEDESK_DB`), including the staff member's words, which is business data the gateway deliberately never stores. Support staff can edit tickets in an Excel-like table (category, priority, summary, action, notes, status), filter, close, re-open, delete, and summarise again. The original message and the AI audit details cannot be edited.
-- **Honest degradation.** Each ticket shows whether the AI model or the gateway's rule-based fallback summarised it. If the gateway itself is unreachable, the message is saved and can be summarised later.
-- **Provider independence in practice.** The sidebar asks the gateway for the default, live (`openai`) or offline (`fake`) provider without any code change. `start-all.ps1` starts it as window 5 and selects the live provider when live mode is on.
-- **Configuration.** `SERVICEDESK_GATEWAY_URL` (default `http://127.0.0.1:8000`), optional `SERVICEDESK_API_KEY` (a gateway *user* key when authentication is on), `SERVICEDESK_PROVIDER`, `SERVICEDESK_DB`, and optional `SERVICEDESK_PASSWORD` for a sign-in screen when hosted.
-- **Tests.** `tests/test_servicedesk.py` covers the ticket store and editing, the gateway client (including refusals and outages), the sign-in screen, and the whole app against a real running gateway, including the gateway-down case.
 
 ### Container deployment (Stage M)
 
@@ -733,7 +710,6 @@ C:\AI ADAPTER PRJCT\
 │     ├─ fake.py                    # deterministic local provider
 │     ├─ openai.py                  # HTTPX OpenAI chat-completions adapter
 │     └─ factory.py                 # build registry from settings
-├─ servicedesk\                    # IT Help Desk: example application built on the gateway
 │  ├─ app.py                        # Streamlit UI: ask for help, editable tickets, how it uses the gateway
 │  ├─ gateway.py                    # the only code that calls the gateway
 │  └─ store.py                      # the application's own SQLite ticket database
@@ -769,7 +745,6 @@ C:\AI ADAPTER PRJCT\
 │  ├─ test_monitoring.py            # Stage K aggregation, percentiles, auth, metrics
 │  ├─ test_dashboard.py             # Stage L config, client, parsing, formatting, AppTest UI
 │  ├─ test_dashboard_lab.py         # test-lab catalogues, runner, load engine, client probes, checks
-│  ├─ test_servicedesk.py             # example application: ticket store, gateway client, app end to end
 │  ├─ test_deployment.py            # Stage M Dockerfile, Compose, demo, and verifier contracts
 │  ├─ regression\
 │  │  └─ baselines\
@@ -798,7 +773,6 @@ C:\AI ADAPTER PRJCT\
 │  ├─ regression.ps1                # Stage I regression suite + explicit baseline update
 │  ├─ quality.ps1                   # Stage J local mirror of the CI quality gate
 │  ├─ dashboard.ps1                 # Stage L Streamlit launcher with loopback guard
-│  ├─ servicedesk.ps1                 # IT Help Desk example application launcher (port 8502)
 │  ├─ docker-entrypoint.sh          # Stage M migration retry loop, then exec the service
 │  ├─ demo.ps1                      # Stage M secret generation, Compose lifecycle, verifier
 │  ├─ e2e_demo.py                   # Stage M black-box HTTP deployment verifier

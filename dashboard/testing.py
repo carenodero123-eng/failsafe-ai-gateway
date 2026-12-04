@@ -220,6 +220,29 @@ SUITES: tuple[Suite, ...] = (
 
 SUITES_BY_KEY = {suite.key: suite for suite in SUITES}
 
+# The four kinds of test the brief names, as selections of the automated suite.
+_FM, _OA, _REL_T, _RT = (
+    "tests/test_fault_matrix.py", "tests/test_openai_provider.py",
+    "tests/test_reliability.py", "tests/test_runtime.py",
+)
+BRIEF_TESTS: tuple[Suite, ...] = (
+    Suite("brief_timeouts", "Timeouts", "M4", "A provider that hangs is cut off at the deadline.",
+          (_pytest("timeout tests", _FM, _OA, _REL_T, _RT, "-k", "timeout"),)),
+    Suite("brief_bad_json", "Bad JSON", "M4", "An AI answer that is not the required JSON is rejected "
+          "and the rule-based fallback fills the fields.",
+          (_pytest("bad JSON tests", "tests/test_helpdesk.py", _FM, _OA, _RT, "-k",
+                   "invalid_ai_content or invalid_json or malformed_success or bad_output or extraction"),)),
+    Suite("brief_rate_limit", "Rate limit", "M4", "A 429 from the provider is retried; too many "
+          "requests to the gateway are refused before any cost.",
+          (_pytest("rate limit tests", _FM, _OA, "tests/test_security.py", "tests/test_persistence.py", _RT,
+                   "-k", "rate_limit or 429 or rate-limit"),)),
+    Suite("brief_model_change", "Model change", "M4 / M5", "Unapproved or retired models are refused, "
+          "and the regression baselines catch any change in behaviour.",
+          (_pytest("model change tests", "tests/test_model_versions.py", "tests/test_regression.py", _RT,
+                   "-k", "model or version or manifest or catalog or snapshot or retired"),)),
+)
+BRIEF_TESTS_BY_KEY = {suite.key: suite for suite in BRIEF_TESTS}
+
 # --------------------------------------------------------------------------
 # Catalogue: failure scenarios (each maps to real fault-matrix tests)
 # --------------------------------------------------------------------------
@@ -491,7 +514,7 @@ FEATURES: tuple[Feature, ...] = (
         "still produces a result from the same input, and the response says "
         "so. Unknown values stay empty instead of being made up.",
         "Asks the fault simulator's 'bad-output' model, which answers nonsense, "
-        "and checks the rule-based extractor filled the ticket instead.",
+        "and checks the rule-based fallback filled the fields instead.",
         (
             f"{_REL}::test_router_uses_deterministic_fallback_when_remote_providers_fail",
             f"{_REL}::test_generation_api_reports_fallback_metadata",
@@ -613,7 +636,6 @@ def progress_from_line(line: str) -> int | None:
 # run: the tests build their own configuration.
 _DEPLOYMENT_PREFIXES = (
     "DASHBOARD_",
-    "SERVICEDESK_",
     "OPENAI_",
     "SECURITY_",
     "DATABASE_",
@@ -732,7 +754,7 @@ def _stream(
 
 
 def run_suite(key: str, **kwargs: object) -> RunResult:
-    suite = SUITES_BY_KEY[key]
+    suite = SUITES_BY_KEY.get(key) or BRIEF_TESTS_BY_KEY[key]
     return run_steps(suite.title, suite.steps, **kwargs)  # type: ignore[arg-type]
 
 

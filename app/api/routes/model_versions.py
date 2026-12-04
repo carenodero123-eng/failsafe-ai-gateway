@@ -7,7 +7,7 @@ from datetime import date
 from fastapi import APIRouter, Request
 from pydantic import ValidationError
 
-from app.api.deps import AdminDep, ModelCatalogDep, RegistryDep
+from app.api.deps import AdminControlDep, AdminDep, ModelCatalogDep, RegistryDep
 from app.api.errors import MODEL_CATALOG_ERROR_RESPONSES, SECURITY_ERROR_RESPONSES
 from app.api.schemas.model_versions import (
     ModelVersionChange,
@@ -92,7 +92,7 @@ def _edit(request: Request, action) -> ModelVersionList:
     summary="Approve a model while the gateway runs (admin)",
 )
 async def add_model_version(
-    payload: ModelVersionCreate, request: Request, _admin: AdminDep
+    payload: ModelVersionCreate, request: Request, _admin: AdminControlDep
 ) -> ModelVersionList:
     def action(editor: ModelCatalogEditor) -> ModelCatalog:
         return editor.add(
@@ -113,7 +113,7 @@ async def change_model_version(
     model: str,
     payload: ModelVersionChange,
     request: Request,
-    _admin: AdminDep,
+    _admin: AdminControlDep,
 ) -> ModelVersionList:
     return _edit(
         request,
@@ -128,7 +128,7 @@ async def change_model_version(
     summary="Remove a model from the approved list (admin)",
 )
 async def remove_model_version(
-    provider: str, model: str, request: Request, _admin: AdminDep
+    provider: str, model: str, request: Request, _admin: AdminControlDep
 ) -> ModelVersionList:
     return _edit(request, lambda editor: editor.remove(provider, model))
 
@@ -139,5 +139,5 @@ async def remove_model_version(
     responses=_EDIT_RESPONSES,
     summary="Restore the reviewed manifest (admin)",
 )
-async def reset_model_versions(request: Request, _admin: AdminDep) -> ModelVersionList:
+async def reset_model_versions(request: Request, _admin: AdminControlDep) -> ModelVersionList:
     return _edit(request, lambda editor: editor.reset())

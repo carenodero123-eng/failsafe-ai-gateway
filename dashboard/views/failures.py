@@ -1,4 +1,4 @@
-"""Failure scenarios: make a provider fail on purpose and watch the gateway recover."""
+"""Fault injection: make a provider fail on purpose and watch the adapter recover."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from dashboard.examples import DEFAULT_EXAMPLES
 from dashboard.views.common import load_providers, show_result
 
 RESULT_KEY = "failure_result"
-MESSAGE = DEFAULT_EXAMPLES[2][1]  # the Outlook example: an ordinary request
+MESSAGE = DEFAULT_EXAMPLES[2][1]  # the Outlook example: an ordinary fault report
 
 
 @dataclass(frozen=True)
@@ -47,10 +47,10 @@ SCENARIOS = (
 
 def render_failures() -> None:
     ui.page_header(
-        "Failure scenarios",
-        "Each card sends the same ordinary help-desk message to the fault simulator, a "
-        "provider that fails in one specific way. The gateway handles it live; the "
-        "picture is drawn from what the gateway reports back.",
+        "M5 · Fault injection",
+        "Faults are injected on purpose to prove the adapter copes. Live: each button sends "
+        "the same fault report to the fault simulator, a provider that fails in one way. "
+        "Automated: 31 fault-matrix cases run on every change.",
     )
     ui.require_api()
     providers = {p.name for p in load_providers()}

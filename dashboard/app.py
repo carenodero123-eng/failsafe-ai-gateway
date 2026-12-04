@@ -1,14 +1,15 @@
-"""Operations console for the FailSafe AI Gateway.
+"""Operations console for the FailSafe AI Gateway, laid out like the brief.
 
 Run with ``streamlit run dashboard/app.py``. This file sets up the page, the
-sidebar and the grouped navigation; every page lives in ``dashboard/screens/``
-and renders from ``dashboard/views/``.
+sidebar and the navigation; every page lives in ``dashboard/screens/`` and
+renders from ``dashboard/views/``.
 
-* **Start here**: project overview and how a request travels.
-* **Monitor**: live numbers, every request, provider health.
-* **Test lab**: one card per feature, playground, failure scenarios, test
-  suites, load test and live API checks.
-* **Settings**: swap providers and change protection rules live; approved models.
+* **Project**: the problem, the solution, and where each requirement is shown.
+* **M4**: adapter (fake + live), reliability (timeouts, retries, budget,
+  fallback), the AI feature (fault report to fixed fields), the request log
+  and model changes.
+* **M5**: fault injection, the four test kinds, regression suite and CI gate.
+* **M6**: P50/P95 latency and cost per accepted result.
 """
 
 from __future__ import annotations
@@ -38,26 +39,24 @@ def _page(file: str, title: str, icon: str, *, default: bool = False) -> st.Page
 
 
 PAGES = {
-    "Start here": [
-        ("overview.py", "Project overview", ":material/home:", True),
-        ("how_it_works.py", "How it works", ":material/account_tree:", False),
+    "Project": [
+        ("overview.py", "Overview", ":material/home:", True),
     ],
-    "Monitor": [
-        ("live_monitor.py", "Live monitor", ":material/monitoring:", False),
-        ("requests.py", "Requests", ":material/receipt_long:", False),
-        ("providers.py", "Providers", ":material/hub:", False),
+    "M4 · Adapter & reliability": [
+        ("adapter.py", "Adapter", ":material/hub:", False),
+        ("reliability.py", "Reliability", ":material/shield:", False),
+        ("ai_feature.py", "AI feature", ":material/description:", False),
+        ("request_log.py", "Request log", ":material/receipt_long:", False),
+        ("model_changes.py", "Model changes", ":material/inventory_2:", False),
     ],
-    "Test lab": [
-        ("features.py", "Feature tests", ":material/task_alt:", False),
-        ("playground.py", "Playground", ":material/science:", False),
-        ("failures.py", "Failure scenarios", ":material/bolt:", False),
-        ("suites.py", "Test suites", ":material/fact_check:", False),
-        ("load_test.py", "Load test", ":material/speed:", False),
-        ("api_checks.py", "Live API checks", ":material/verified:", False),
+    "M5 · Quality gate": [
+        ("fault_injection.py", "Fault injection", ":material/bolt:", False),
+        ("tests.py", "Tests", ":material/task_alt:", False),
+        ("regression.py", "Regression & CI gate", ":material/fact_check:", False),
     ],
-    "Settings": [
-        ("settings.py", "Gateway settings", ":material/tune:", False),
-        ("model_versions.py", "Model versions", ":material/inventory_2:", False),
+    "M6 · Cost & latency": [
+        ("latency.py", "Latency (P50, P95)", ":material/speed:", False),
+        ("cost.py", "Cost per accepted result", ":material/payments:", False),
     ],
 }
 

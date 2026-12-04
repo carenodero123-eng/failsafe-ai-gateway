@@ -174,11 +174,11 @@ def test_runner_never_updates_regression_baselines(monkeypatch: pytest.MonkeyPat
 
 def test_runner_hides_console_and_gateway_settings(monkeypatch: pytest.MonkeyPatch) -> None:
     for name in ("DASHBOARD_PASSWORD", "DASHBOARD_ADMIN_API_KEY", "OPENAI_API_KEY",
-                 "SECURITY_API_KEYS", "DATABASE_URL", "PORT", "SERVICEDESK_PASSWORD"):
+                 "SECURITY_API_KEYS", "DATABASE_URL", "PORT"):
         monkeypatch.setenv(name, "x" * 20)
     env = testing._environment()
     assert not {"DASHBOARD_PASSWORD", "DASHBOARD_ADMIN_API_KEY", "OPENAI_API_KEY",
-                "SECURITY_API_KEYS", "DATABASE_URL", "PORT", "SERVICEDESK_PASSWORD"} & set(env)
+                "SECURITY_API_KEYS", "DATABASE_URL", "PORT"} & set(env)
     assert "PATH" in env or "Path" in env
 
 
@@ -418,8 +418,8 @@ def test_route_shows_rule_based_extraction() -> None:
             "missing_fields": ["priority"]}
     stages = route_stages("helpdesk", 200, body)
     check = next(s for s in stages if s.title == "Answer check")
-    assert check.tone == "warn" and "rules filled the ticket" in check.detail
-    assert "1 field(s) left empty" in stages[-1].detail
+    assert check.tone == "warn" and "rules filled the fields" in check.detail
+    assert "1 left empty" in stages[-1].detail
 
 
 def test_route_stops_at_the_gate_or_model_check() -> None:

@@ -152,7 +152,7 @@ def test_dockerignore_excludes_secrets_state_and_private_files() -> None:
         ".git",
     ):
         assert entry in ignored
-    for kept in ("app", "dashboard", "config", "alembic", "tests", "servicedesk"):
+    for kept in ("app", "dashboard", "config", "alembic", "tests"):
         assert kept not in ignored
 
 

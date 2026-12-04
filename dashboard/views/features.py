@@ -1,4 +1,4 @@
-"""Feature tests: one card per building block, each with a live check."""
+"""Feature cards: what each building block does, checked live on the gateway."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from dashboard.formatting import format_ms, format_usd
 
 LIVE_KEY = "feature_live"
 AUTO_KEY = "feature_auto"
-MESSAGE = DEFAULT_EXAMPLES[2][1]  # an ordinary help-desk message (Outlook)
+MESSAGE = DEFAULT_EXAMPLES[2][1]  # an ordinary fault report (Outlook)
 
 
 def _result(outcome: str, detail: str, rows: list[tuple[str, str]], stages=None) -> dict:
@@ -121,7 +121,7 @@ def _live_check(key: str, client: ApiClient, providers: set[str]) -> dict:
         summary = body.get("summary") if isinstance(body.get("summary"), dict) else {}
         return _result(
             "pass" if ok else "fail",
-            "The AI answered nonsense; the rules filled the ticket from the message." if ok
+            "The AI answered nonsense; the rules filled the fields from the report." if ok
             else f"Unexpected result (HTTP {probe.status_code}).",
             [("Category", str(summary.get("category"))), ("Priority", str(summary.get("priority"))),
              ("Left empty", ", ".join(body.get("missing_fields") or []) or "none")],
@@ -177,24 +177,21 @@ def _run_automated(key: str) -> None:
 WORDS = {"pass": ("passed", "ok"), "fail": ("failed", "bad"), "skip": ("not available", "warn")}
 
 
-def render_features() -> None:
-    ui.page_header(
-        "Feature tests",
-        "The six building blocks. Each card checks the feature live on the running "
-        "gateway; its automated tests run on GitHub for every change.",
-    )
-    ui.require_api()
+def render_cards(keys: list[str], *, run_all_key: str) -> None:
+    """Feature cards for ``keys``: what it is, a live check, automated tests."""
+
     local = _local_tests()
-    if st.button("Run all live checks", type="primary", key="feat_live_all"):
-        with st.spinner("Checking all six features (the timeout check takes longest)…"):
-            _run_live([f.key for f in testing.FEATURES])
+    if st.button("Run all live checks on this page", type="primary", key=run_all_key):
+        with st.spinner("Checking…"):
+            _run_live(keys)
 
     live = st.session_state.get(LIVE_KEY, {})
     auto = st.session_state.get(AUTO_KEY, {})
+    features = [testing.FEATURES_BY_KEY[key] for key in keys]
     cols = st.columns(2)
-    for index, feature in enumerate(testing.FEATURES):
+    for index, feature in enumerate(features):
         with cols[index % 2].container(border=True):
-            st.markdown(f"**{index + 1}. {feature.title}**")
+            st.markdown(f"**{feature.title}**")
             st.caption(feature.meaning)
             result = live.get(feature.key)
             badges = []
@@ -217,7 +214,7 @@ def render_features() -> None:
                     _run_automated(feature.key)
                     st.rerun()
             else:
-                buttons[1].caption("Automated tests: see Test suites (GitHub).")
+                buttons[1].caption("Automated tests: on GitHub (M5 · Regression & CI gate).")
             if result:
                 st.markdown(result["detail"])
                 if result["rows"]:

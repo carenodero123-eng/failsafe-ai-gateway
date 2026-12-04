@@ -21,7 +21,6 @@ RUN apt-get update \
 COPY pyproject.toml README.md ./
 COPY app ./app
 COPY dashboard ./dashboard
-COPY servicedesk ./servicedesk
 
 RUN python -m venv /opt/venv \
     && /opt/venv/bin/pip install --upgrade pip \

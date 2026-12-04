@@ -1,4 +1,4 @@
-"""Playground: send a real request through the gateway and watch its route."""
+"""AI feature: summarise a fault report into fixed fields through the adapter."""
 
 from __future__ import annotations
 
@@ -13,58 +13,37 @@ RESULT_KEY = "try_result"
 
 def render_try_it() -> None:
     ui.page_header(
-        "Playground",
-        "Send a request exactly as an application would. A help-desk message comes back "
-        "as a ticket with five fixed fields. Pick the provider, or let the gateway decide.",
+        "M4 · AI feature: fault report → fixed fields",
+        "One task, run through the adapter: a staff member's IT fault report is turned "
+        "into five fixed fields. The AI must return exactly these fields; if it fails or "
+        "answers nonsense, the rule-based fallback fills them instead.",
     )
     ui.require_api()
     providers = load_providers()
     saved = examples.load_examples()
     names = [item["name"] for item in saved]
 
-    mode = st.segmented_control(
-        "Request type",
-        ["Help-desk ticket", "Free-text answer"],
-        default="Help-desk ticket",
-        key="try_mode",
-    ) or "Help-desk ticket"
-
-    if mode == "Help-desk ticket":
-        choice = st.selectbox("Example message", names, key="try_example")
-        text = next(item["message"] for item in saved if item["name"] == choice)
-        message = st.text_area(
-            "Message from a staff member (edit freely)",
-            value=text,
-            height=110,
-            key=f"try_message_{choice}",
-            max_chars=examples.MAX_MESSAGE,
-        )
-    else:
-        message = st.text_area(
-            "Prompt",
-            value="In one sentence, what does an AI gateway do?",
-            height=90,
-            key="try_prompt",
-            max_chars=4000,
-        )
-
+    choice = st.selectbox("Example fault report", names, key="try_example")
+    text = next(item["message"] for item in saved if item["name"] == choice)
+    message = st.text_area(
+        "Fault report (edit freely)",
+        value=text,
+        height=110,
+        key=f"try_message_{choice}",
+        max_chars=examples.MAX_MESSAGE,
+    )
     provider, model = provider_picker(providers, key="try")
-    if st.button("Send through the gateway", type="primary", key="try_send"):
+    if st.button("Summarise through the adapter", type="primary", key="try_send"):
         if len(message.strip()) < 10:
             st.warning("Write at least 10 characters.")
         else:
-            kind = "helpdesk" if mode == "Help-desk ticket" else "generate"
-            with st.spinner("Waiting for the gateway…"), ui.api_client() as client:
+            with st.spinner("Waiting for the adapter…"), ui.api_client() as client:
                 try:
-                    probe = (
-                        client.summarize_message(message.strip(), provider=provider, model=model)
-                        if kind == "helpdesk"
-                        else client.generate(message.strip(), provider=provider, model=model, max_tokens=300)
-                    )
+                    probe = client.summarize_message(message.strip(), provider=provider, model=model)
                 except DashboardApiError as error:
                     ui.render_api_error(error)
                     probe = None
-            st.session_state[RESULT_KEY] = (kind, probe) if probe else None
+            st.session_state[RESULT_KEY] = ("helpdesk", probe) if probe else None
 
     result = st.session_state.get(RESULT_KEY)
     if result:
@@ -75,7 +54,7 @@ def render_try_it() -> None:
 
 
 def _manage_examples(saved: list[dict[str, str]]) -> None:
-    with st.expander("Edit the example messages"):
+    with st.expander("Edit the example fault reports"):
         st.caption(
             "Add, change or delete the examples offered above. Each needs a name and at "
             "least 10 characters. Saved on this console; Reset brings back the defaults."

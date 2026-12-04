@@ -66,9 +66,9 @@ def show_result(kind: str, probe: Probe, *, animate: bool = True) -> None:
         summary = body.get("summary") if isinstance(body.get("summary"), dict) else {}
         ui.ticket(summary)
         how = (
-            "written by the AI provider"
+            "fields written by the AI provider"
             if body.get("extraction") == "provider"
-            else "filled by the rule-based extractor"
+            else "fields filled by the rule-based fallback"
         )
     else:
         st.markdown(f"> {str(body.get('content', ''))[:1500]}")

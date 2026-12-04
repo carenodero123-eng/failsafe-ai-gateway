@@ -11,7 +11,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Request
 from pydantic import BaseModel
 
-from app.api.deps import AdminDep
+from app.api.deps import AdminControlDep
 from app.api.errors import SECURITY_ERROR_RESPONSES
 from app.core.config import Settings
 from app.core.errors import ApplicationError
@@ -118,7 +118,7 @@ def _status(request: Request) -> RuntimeStatus:
     responses=SECURITY_ERROR_RESPONSES,
     summary="Current and configured operational settings, with circuit states (admin)",
 )
-async def runtime_status(request: Request, _admin: AdminDep) -> RuntimeStatus:
+async def runtime_status(request: Request, _admin: AdminControlDep) -> RuntimeStatus:
     return _status(request)
 
 
@@ -129,7 +129,7 @@ async def runtime_status(request: Request, _admin: AdminDep) -> RuntimeStatus:
     summary="Change operational settings while the gateway runs (admin)",
 )
 async def change_runtime_settings(
-    update: RuntimeSettingsUpdate, request: Request, _admin: AdminDep
+    update: RuntimeSettingsUpdate, request: Request, _admin: AdminControlDep
 ) -> RuntimeStatus:
     try:
         request.app.state.runtime_control.apply(update)
@@ -144,7 +144,7 @@ async def change_runtime_settings(
     responses=SECURITY_ERROR_RESPONSES,
     summary="Return to the deployed configuration (admin)",
 )
-async def reset_runtime_settings(request: Request, _admin: AdminDep) -> RuntimeStatus:
+async def reset_runtime_settings(request: Request, _admin: AdminControlDep) -> RuntimeStatus:
     request.app.state.runtime_control.reset()
     return _status(request)
 
@@ -155,6 +155,6 @@ async def reset_runtime_settings(request: Request, _admin: AdminDep) -> RuntimeS
     responses=SECURITY_ERROR_RESPONSES,
     summary="Close every circuit breaker (admin)",
 )
-async def reset_circuits(request: Request, _admin: AdminDep) -> RuntimeStatus:
+async def reset_circuits(request: Request, _admin: AdminControlDep) -> RuntimeStatus:
     request.app.state.runtime_control.reset_circuits()
     return _status(request)

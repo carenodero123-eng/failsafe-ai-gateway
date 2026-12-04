@@ -661,66 +661,67 @@ def test_dashboard_renders_every_view_against_live_api(
         at.run()
         assert not at.exception, str(at.exception)
 
-    # Project overview: live state from the running gateway.
-    assert metrics()["Gateway"] == "Ready"
-    assert metrics()["Answering now"] == "Simulated AI"
-    open_view("how_it_works")
-    assert any("five steps" in item.value for item in at.subheader)
+    def text() -> str:
+        return " ".join(item.value for item in at.markdown)
 
-    # Feature tests: all six live checks pass, using the fault simulator.
-    open_view("features")
-    click("feat_live_all")
-    badges = " ".join(item.value for item in at.markdown)
-    assert "Live: failed" not in badges, badges
-    assert "Live: not available" in badges  # no Groq key in this test gateway
+    # Overview: the brief, mapped to pages.
+    assert "The problem." in text()
+    assert len(at.dataframe[0].value) == 10
 
-    # Playground: a ticket written by the (simulated) AI, no backup needed.
-    open_view("playground")
+    # M4 · Adapter: fake passes, live is unavailable without a key; one request to each.
+    open_view("adapter")
+    click("adapter_run_all")
+    assert "Live: passed" in text() and "Live: not available" in text()
+    click("adapter_same")
+    assert set(at.dataframe[-1].value["HTTP"]) == {200}
+
+    # M4 · Reliability: timeouts, retries, budget and fallback all pass live.
+    open_view("reliability")
+    click("rel_run_all")
+    assert text().count("Live: passed") == 4, text()
+
+    # M4 · AI feature: a fault report becomes fixed fields.
+    open_view("ai_feature")
     click("try_send")
-    page_text = " ".join(item.value for item in at.markdown)
-    assert "Category" in page_text and "account access" in page_text
-    assert "written by the AI provider" in page_text
+    assert "Category" in text() and "account access" in text()
+    assert "fields written by the AI provider" in text()
 
-    # Failure scenarios: an outage is retried, then the backup answers.
-    open_view("failures")
+    # M4 · Request log: the secret never reaches the log.
+    open_view("request_log")
+    click("log_secret")
+    assert any("Passed" in item.value for item in at.success)
+    assert at.dataframe
+
+    # M4 · Model changes: retire, refused, restore, answered.
+    open_view("model_changes")
+    click("mc_retire")
+    click("mc_ask")
+    assert any("model_retired" in item.value for item in at.error)
+    click("mc_restore")
+    click("mc_ask")
+    assert any("answered by fake-large" in item.value for item in at.success)
+
+    # M5 · Fault injection: an outage is retried, then the backup answers.
+    open_view("fault_injection")
     click("fail_outage")
-    page_text = " ".join(item.value for item in at.markdown)
-    assert "Answered by Simulated AI" in page_text
+    assert "Answered by Simulated AI" in text()
     assert "OPEN (skipped)" in set(at.dataframe[-1].value["State"])
     click("fail_reset_circuits")
-    assert "OPEN (skipped)" not in set(at.dataframe[-1].value["State"])
 
-    # Settings: swap the default provider, then reset.
-    open_view("settings")
-    at.selectbox[0].set_value("faults")
-    next(b for b in at.button if "Apply" in b.label).click()
-    at.run()
-    assert not at.exception, str(at.exception)
-    open_view("overview")
-    assert metrics()["Answering now"] == "Fault simulator"
-    open_view("settings")
-    click("control_reset")
-    open_view("overview")
-    assert metrics()["Answering now"] == "Simulated AI"
-    open_view("model_versions")
-    assert at.dataframe
+    # M5 · Tests: all four kinds pass live.
+    open_view("tests")
+    for key in ("brief_timeouts", "brief_bad_json", "brief_rate_limit", "brief_model_change"):
+        click(f"bt_live_{key}")
+    assert text().count("Live: passed") == 4, text()
 
-    # Monitor pages.
-    open_view("live_monitor")
-    assert int(metrics()["Requests"]) >= 4
-    open_view("requests")
-    assert set(at.dataframe[0].value["Outcome"]) <= {"OK", "OK via backup", "Refused / failed"}
-    assert any("Page 1 of" in item.value for item in at.markdown)
-    open_view("providers")
-    assert at.dataframe
+    # M5 · Regression & CI gate (no network in tests: the page still renders).
+    open_view("regression")
 
-    # Test pages.
-    open_view("load_test")
-    open_view("suites")
-    open_view("api_checks")
-    click("tests_run_checks")
-    assert metrics()["Failed"] == "0", [frame.value for frame in at.dataframe]
-    assert int(metrics()["Passed"]) >= 12
+    # M6 pages.
+    open_view("latency")
+    assert int(metrics()["Requests"]) >= 10
+    open_view("cost")
+    assert "Cost per accepted result" in metrics()
 
 
 def test_dashboard_client_enforces_admin_boundary(dashboard_api: str) -> None:

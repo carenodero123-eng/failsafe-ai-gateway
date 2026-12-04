@@ -272,3 +272,15 @@ def test_fallback_default_model_cannot_be_retired(demo: TestClient) -> None:
 def test_model_edits_require_admin(demo: TestClient) -> None:
     response = demo.delete("/api/v1/model-versions/fake/fake-large", headers=USER)
     assert response.status_code == 403
+
+
+def test_operator_controls_still_work_when_rate_limited(demo: TestClient) -> None:
+    demo.patch("/api/v1/admin/runtime", json={"rate_limit_requests": 1}, headers=ADMIN)
+    demo.get("/api/v1/providers", headers=ADMIN)
+    assert demo.get("/api/v1/providers", headers=ADMIN).status_code == 429
+    # The control endpoints are exempt, so the operator can undo the change.
+    restored = demo.post("/api/v1/admin/runtime/reset", headers=ADMIN)
+    assert restored.status_code == 200
+    assert restored.json()["effective"]["rate_limit_requests"] == 60
+    # They still require the admin key.
+    assert demo.post("/api/v1/admin/runtime/reset", headers=USER).status_code == 403

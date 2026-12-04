@@ -1,5 +1,5 @@
-"""Console page (see dashboard/views/start.py)."""
+"""Console page (see dashboard/views/brief.py)."""
 
-from dashboard.views.start import render_overview
+from dashboard.views.brief import render_overview
 
 render_overview()

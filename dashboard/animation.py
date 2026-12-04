@@ -28,7 +28,7 @@ REASONS = {
     "provider_circuit_open": "skipped: circuit breaker open",
     "provider_authentication_failed": "rejected the API key (401)",
     "provider_invalid_response": "sent an unusable reply",
-    "ai_invalid_json": "answer was not valid ticket JSON",
+    "ai_invalid_json": "answer was not valid JSON",
     "ai_invalid_schema": "answer had wrong or extra fields",
     "ai_empty_summary": "answer was empty",
 }
@@ -116,19 +116,19 @@ def route_stages(kind: str, status_code: int, body: object) -> list[Stage]:
     if kind == "helpdesk" and status_code == 200:
         extraction = payload.get("extraction")
         if extraction == "provider":
-            stages.append(Stage("Answer check", "valid ticket JSON: used as is", "ok"))
+            stages.append(Stage("Answer check", "valid fields JSON: used as is", "ok"))
         elif answered_by:
             stages.append(
                 Stage(
                     "Answer check",
-                    f"{_reason(payload.get('extraction_reason'))}: rules filled the ticket",
+                    f"{_reason(payload.get('extraction_reason'))}: rules filled the fields",
                     "warn",
                 )
             )
         else:
-            stages.append(Stage("Rule-based extractor", "no provider answered: rules filled the ticket", "warn"))
+            stages.append(Stage("Rule-based fallback", "no provider answered: rules filled the fields", "warn"))
         missing = payload.get("missing_fields") or []
-        detail = f"ticket returned ({len(missing)} field(s) left empty)" if missing else "ticket returned"
+        detail = f"fields returned ({len(missing)} left empty)" if missing else "fields returned"
         stages.append(Stage("Reply", detail, "ok"))
     elif status_code == 200:
         stages.append(Stage("Reply", "answer returned", "ok"))

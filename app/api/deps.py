@@ -107,6 +107,7 @@ async def _resolve_identity(
     rate_limiter: RateLimiter,
     *,
     admin: bool,
+    throttle: bool = True,
 ) -> AuthIdentity:
     if settings.security_require_auth:
         identity = security.authenticate(
@@ -121,6 +122,8 @@ async def _resolve_identity(
         identity = AuthIdentity(role="anonymous", rate_limit_key=f"ip:{host}")
 
     request.state.auth_identity = identity
+    if not throttle:
+        return identity
     decision = await rate_limiter.check(identity.rate_limit_key)
     if decision is not None:
         response.headers["X-RateLimit-Limit"] = str(decision.limit)
@@ -152,5 +155,24 @@ async def require_admin(
     )
 
 
+async def require_admin_control(
+    request: Request,
+    response: Response,
+    settings: SettingsDep,
+    security: SecurityManagerDep,
+    rate_limiter: RateLimiterDep,
+) -> AuthIdentity:
+    """Admin key required, but not rate limited.
+
+    Operator controls must keep working when the gateway is overloaded or the
+    rate limit has just been lowered: that is exactly when they are needed.
+    """
+
+    return await _resolve_identity(
+        request, response, settings, security, rate_limiter, admin=True, throttle=False
+    )
+
+
 AuthIdentityDep = Annotated[AuthIdentity, Depends(require_api_user)]
+AdminControlDep = Annotated[AuthIdentity, Depends(require_admin_control)]
 AdminDep = Annotated[AuthIdentity, Depends(require_admin)]

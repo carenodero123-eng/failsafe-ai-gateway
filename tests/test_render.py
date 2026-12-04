@@ -12,13 +12,11 @@ from dashboard.access import (
     password_matches,
 )
 from dashboard.config import load_dashboard_settings, with_default_scheme
-from servicedesk.gateway import with_default_scheme as servicedesk_scheme
 
 ROOT = Path(__file__).resolve().parents[1]
 BLUEPRINT = (ROOT / "render.yaml").read_text(encoding="utf-8")
 DASHBOARD_IMAGE = (ROOT / "deploy" / "dashboard.Dockerfile").read_text(encoding="utf-8")
 API_URL = "https://failsafe-gateway-api.onrender.com"
-SERVICEDESK_IMAGE = (ROOT / "deploy" / "servicedesk.Dockerfile").read_text(encoding="utf-8")
 
 
 def _service(name: str) -> str:
@@ -42,18 +40,17 @@ def test_blueprint_never_references_a_reference() -> None:
         assert "from" not in _env(BLUEPRINT, key), key
 
 
-def test_blueprint_defines_database_and_three_web_services() -> None:
+def test_blueprint_defines_database_api_and_console_only() -> None:
     assert "name: failsafe-gateway-db" in BLUEPRINT
-    for name in ("failsafe-gateway-api", "failsafe-gateway-console", "failsafe-servicedesk"):
+    for name in ("failsafe-gateway-api", "failsafe-gateway-console"):
         assert f"name: {name}\n" in BLUEPRINT
+    assert BLUEPRINT.count("  - type: web\n") == 2
+    assert "servicedesk" not in BLUEPRINT.lower()
 
 
 def test_each_service_builds_its_own_dockerfile() -> None:
     assert "dockerfilePath: ./Dockerfile" in _service("failsafe-gateway-api")
     assert "dockerfilePath: ./deploy/dashboard.Dockerfile" in _service("failsafe-gateway-console")
-    assert "dockerfilePath: ./deploy/servicedesk.Dockerfile" in _service(
-        "failsafe-servicedesk"
-    )
     # Render cannot pick a stage, so nothing relies on a dockerCommand override.
     assert "dockerCommand" not in BLUEPRINT
 
@@ -80,28 +77,19 @@ def test_groq_settings_match_the_groq_manifest() -> None:
     assert "config/model_versions.groq.json" in _env(api, "MODEL_VERSION_MANIFEST")
 
 
-def test_console_and_help_desk_are_wired_to_the_api_and_password_protected() -> None:
+def test_console_is_wired_to_the_api_and_password_protected() -> None:
     console = _service("failsafe-gateway-console")
     assert API_URL in _env(console, "DASHBOARD_API_BASE_URL")
     assert "envVarKey: SECURITY_ADMIN_API_KEYS" in _env(console, "DASHBOARD_ADMIN_API_KEY")
     assert "sync: false" in _env(console, "DASHBOARD_PASSWORD")
     assert '"true"' in _env(console, "DASHBOARD_REQUIRE_PASSWORD")
 
-    desk = _service("failsafe-servicedesk")
-    assert API_URL in _env(desk, "SERVICEDESK_GATEWAY_URL")
-    # The Help Desk is an ordinary consumer: user key, never the admin key.
-    assert "envVarKey: SECURITY_API_KEYS" in _env(desk, "SERVICEDESK_API_KEY")
-    assert "SECURITY_ADMIN_API_KEYS" not in desk
-    assert "sync: false" in _env(desk, "SERVICEDESK_PASSWORD")
-    assert '"true"' in _env(desk, "SERVICEDESK_REQUIRE_PASSWORD")
 
-
-def test_hosted_images_run_as_non_root_and_honour_render_port() -> None:
-    for image in (DASHBOARD_IMAGE, SERVICEDESK_IMAGE):
-        assert image.startswith("# syntax=docker/dockerfile:1.7")
-        assert "USER 10001:10001" in image
-        assert "${PORT:-" in image
-        assert "--server.address=0.0.0.0" in image
+def test_console_image_runs_as_non_root_and_honours_render_port() -> None:
+    assert DASHBOARD_IMAGE.startswith("# syntax=docker/dockerfile:1.7")
+    assert "USER 10001:10001" in DASHBOARD_IMAGE
+    assert "${PORT:-" in DASHBOARD_IMAGE
+    assert "--server.address=0.0.0.0" in DASHBOARD_IMAGE
 
 
 def test_console_image_ships_tests_and_pytest_for_the_test_lab() -> None:
@@ -111,14 +99,8 @@ def test_console_image_ships_tests_and_pytest_for_the_test_lab() -> None:
     assert "DASHBOARD_DATA_DIR=/tmp/" in DASHBOARD_IMAGE
 
 
-def test_help_desk_image_ships_only_its_own_code() -> None:
-    assert "COPY --chown=adapter:adapter servicedesk ./servicedesk" in SERVICEDESK_IMAGE
-    assert ". ." not in SERVICEDESK_IMAGE
-    assert "SERVICEDESK_DB=/tmp/" in SERVICEDESK_IMAGE
-
-
-@pytest.mark.parametrize("convert", [with_default_scheme, servicedesk_scheme])
-def test_bare_render_host_becomes_https(convert) -> None:
+def test_bare_render_host_becomes_https() -> None:
+    convert = with_default_scheme
     assert convert("failsafe-gateway-api.onrender.com") == "https://failsafe-gateway-api.onrender.com"
     assert convert(" http://127.0.0.1:8000 ") == "http://127.0.0.1:8000"
     assert convert("") == ""
