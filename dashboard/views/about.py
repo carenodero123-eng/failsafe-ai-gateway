@@ -16,8 +16,8 @@ digraph G {
 
   subgraph cluster_apps { label="Consumers (they have the business purpose)"; fontcolor="#2563EB";
     color="#93C5FD"; style="rounded,dashed,filled"; fillcolor="#EFF6FF"; fontname="Helvetica";
-    app1 [label="Maintenance app" color="#2563EB"];
-    app2 [label="Reporting tool" color="#2563EB"];
+    app1 [label="IT Fault Desk\\n(built, port 8502)" color="#EA580C" fillcolor="#FFF7ED"];
+    app2 [label="Help-desk assistant\\n(possible)" color="#2563EB"];
     app3 [label="Any future\\ndepartment app" color="#2563EB"]; }
 
   subgraph cluster_adapter { label="FailSafe AI Gateway (this project: the middleware)"; fontcolor="#7C3AED";
@@ -280,6 +280,22 @@ def render_project_overview() -> None:
         icon=":material/account_tree:",
     )
 
+    st.markdown("### An application built on it: IT Fault Desk")
+    st.write(
+        "To show the difference, the project also includes a small, separate "
+        "application: the **IT Fault Desk**. Office staff report equipment faults in "
+        "plain words, and the Fault Desk asks this gateway to turn each report into a "
+        "structured ticket. The Fault Desk owns the users, the tickets and its own "
+        "database; the gateway only makes the AI part reliable. When the AI is down, "
+        "the Fault Desk still creates tickets through the gateway’s fallback."
+    )
+    st.link_button(
+        "Open the IT Fault Desk (port 8502)",
+        "http://127.0.0.1:8502",
+        icon=":material/build:",
+    )
+    st.caption("Started automatically by start-all.ps1 as window 5, or with .\\scripts\\faultdesk.ps1.")
+
     st.markdown("### Watch the animation")
     shown = render_video_player(
         PROJECT_VIDEO,
@@ -315,7 +331,7 @@ def render_how_it_works() -> None:
         ui.card(
             "No end user of its own",
             "Nobody opens the gateway to get work done. Its users are other "
-            "programs. A maintenance engineer uses a maintenance app; that app "
+            "programs. Office staff use the IT Fault Desk; the Fault Desk "
             "uses the gateway.",
             accent="violet",
         )

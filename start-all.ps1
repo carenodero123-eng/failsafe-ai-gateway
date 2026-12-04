@@ -1,11 +1,13 @@
 # =====================================================================
 #  AI ADAPTER - PRESENTATION LAUNCHER
 #
-#  One command opens four labelled PowerShell windows:
-#      1 - SERVER         the FastAPI backend          http://127.0.0.1:8000
-#      2 - DASHBOARD      the Streamlit dashboard      http://127.0.0.1:8501
+#  One command opens five labelled PowerShell windows:
+#      1 - SERVER         the FastAPI gateway          http://127.0.0.1:8000
+#      2 - DASHBOARD      the operations dashboard     http://127.0.0.1:8501
 #      3 - LIVE TESTING   requests to a real AI model (Groq)
 #      4 - FAKE TESTING   requests to the built-in fake provider
+#      5 - FAULT DESK     example application built on the gateway
+#                                                      http://127.0.0.1:8502
 #
 #  Run it from the project folder:
 #      powershell -ExecutionPolicy Bypass -File .\start-all.ps1
@@ -37,12 +39,12 @@ if (-not (Test-Path (Join-Path $ProjectRoot ".venv\Scripts\python.exe"))) {
 }
 
 # ---------------------------------------------------------------------
-# Step 2: Free ports 8000 and 8501.
+# Step 2: Free ports 8000, 8501 and 8502.
 # A server left over from an earlier run would answer instead of the new
-# one, with old settings. Anything listening on these two ports is stopped
+# one, with old settings. Anything listening on these ports is stopped
 # (with its child processes) so the demo always starts clean.
 # ---------------------------------------------------------------------
-foreach ($port in 8000, 8501) {
+foreach ($port in 8000, 8501, 8502) {
     $owners = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue |
         Select-Object -ExpandProperty OwningProcess -Unique
     foreach ($procId in $owners) {
@@ -152,11 +154,29 @@ Start-DemoWindow -Title "3 - LIVE TESTING" -Script "$ProjectRoot\scripts\live-te
 Write-Host "Window 4: FAKE TESTING" -ForegroundColor Yellow
 Start-DemoWindow -Title "4 - FAKE TESTING" -Script "$ProjectRoot\scripts\fake-test.ps1"
 
+# ---------------------------------------------------------------------
+# Step 8: Window 5 - IT FAULT DESK, an example application that uses the
+# gateway. In live mode it asks the gateway for the real AI model.
+# ---------------------------------------------------------------------
+Write-Host "Window 5: IT FAULT DESK (application)" -ForegroundColor Yellow
+$deskArgs = ""
+if ($liveMode) { $deskArgs = "-Provider openai" }
+Start-DemoWindow -Title "5 - IT FAULT DESK (port 8502)" -Script "$ProjectRoot\scripts\faultdesk.ps1" -ScriptArgs $deskArgs
+for ($i = 0; $i -lt 30; $i++) {
+    try {
+        Invoke-WebRequest -Uri "http://127.0.0.1:8502/_stcore/health" -UseBasicParsing -TimeoutSec 2 | Out-Null
+        break
+    }
+    catch { Start-Sleep -Seconds 1 }
+}
+Start-Process "http://127.0.0.1:8502"
+
 Write-Host ""
-Write-Host "All four windows are open." -ForegroundColor Green
-Write-Host "  API:       http://127.0.0.1:8000"
-Write-Host "  Dashboard: http://127.0.0.1:8501"
+Write-Host "All five windows are open." -ForegroundColor Green
+Write-Host "  Gateway API: http://127.0.0.1:8000"
+Write-Host "  Dashboard:   http://127.0.0.1:8501"
+Write-Host "  Fault Desk:  http://127.0.0.1:8502"
 if (-not $liveMode) {
     Write-Host "  Live testing is OFF (no key given). Fake testing works normally." -ForegroundColor Yellow
 }
-Write-Host "To stop everything, close the four windows."
+Write-Host "To stop everything, close the five windows."

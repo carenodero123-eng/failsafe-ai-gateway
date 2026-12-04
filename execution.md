@@ -8,8 +8,11 @@ All commands assume Windows PowerShell and the repository root. The application 
 |---|---|---|
 | FastAPI service | http://127.0.0.1:8000 | `scripts\run-dev.ps1` |
 | Streamlit dashboard | http://127.0.0.1:8501 | `scripts\dashboard.ps1` |
+| IT Fault Desk (example application) | http://127.0.0.1:8502 | `scriptsaultdesk.ps1` |
 
 The dashboard talks to the API over HTTP. Keep the API running while the dashboard is open.
+
+`.\start-all.ps1` starts all of them in labelled windows (5 - IT FAULT DESK is the example application). The Fault Desk calls the gateway like any department application would; with live mode on it asks the gateway for the real AI model.
 
 ---
 

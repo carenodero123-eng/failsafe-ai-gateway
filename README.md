@@ -56,6 +56,7 @@ The finished system will route application requests across multiple AI providers
 | Dashboard data safety | Complete (L) | Boundary-validated API models, bounded metrics parsing, XSS-safe rendering, admin key held in process memory only |
 | Monitoring dashboard | Complete (L) | Overview with optional 5-second live refresh and charts, requests, providers, model versions, and Prometheus metrics |
 | Browser test lab | Complete | Feature tests (fake, live, timeouts, retries, budget, fallback), playground requests, 14 failure scenarios, 11 pytest suites incl. a local CI gate, load testing, and 15 live API checks, all run from the dashboard |
+| Example application | Complete | **IT Fault Desk** (`faultdesk/`, port 8502): a separate app that uses the gateway to turn staff fault reports into tickets |
 | Stored data and Excel export | Complete | Request log and every dashboard test result viewable in the browser and exported as one styled `.xlsx` workbook |
 | Operational settings API | Complete | Admin-only `GET /api/v1/system/settings`: timeouts, retries, circuit breaker, fallback, budget limits with today's spend, rate limit; no secrets |
 | Container images | Complete (M) | Multi-stage Dockerfile with shared non-root runtime and separate API/dashboard targets |
@@ -64,7 +65,7 @@ The finished system will route application requests across multiple AI providers
 | Automated database migration | Complete (M) | API entrypoint runs `alembic upgrade head` with bounded retries before serving |
 | Deployment demonstration | Complete (M) | `scripts\demo.ps1` generates random local secrets, starts the stack, verifies it, and tears it down |
 | End-to-end verification | Complete (M) | HTTP verifier covers readiness, generation, fault extraction, error paths, auth, monitoring, metrics, history, models, and dashboard |
-| Tests | Complete | **360 passed, 1 skipped**, including 31 fault-matrix, 26 Stage I regression/model-version, 7 Stage J CI contract, 15 Stage K monitoring, 29 dashboard UI/client, 18 dashboard test-lab, 2 operational-settings, and 16 Stage M deployment contract tests (15 passed, 1 conditional skip); the skipped test validates `docker compose config` when a Docker CLI is present |
+| Tests | Complete | **366 passed, 1 skipped**, including 5 example-application (IT Fault Desk), 31 fault-matrix, 26 Stage I regression/model-version, 7 Stage J CI contract, 15 Stage K monitoring, 29 dashboard UI/client, 18 dashboard test-lab, 2 operational-settings, and 16 Stage M deployment contract tests (15 passed, 1 conditional skip); the skipped test validates `docker compose config` when a Docker CLI is present |
 
 ### Deliberately not in Stages C–M
 
@@ -536,6 +537,22 @@ Pages:
 - **Theme.** `.streamlit/config.toml` sets a colourful light theme with a deep indigo sidebar; page headers use a violet-blue-teal gradient and KPI cards cycle through accent colours.
 - **Local result stores.** Test-lab results are kept as JSON in `data/dashboard_*.json` (newest 1,000 rows each; set `DASHBOARD_DATA_DIR` to use another folder, as the tests do). The Excel export uses `openpyxl`.
 
+### Example application built on the gateway: IT Fault Desk
+
+`faultdesk/` is a small, separate Streamlit application (port 8502) that **uses** the gateway, to show the difference between an application and the middleware underneath it.
+
+```text
+Office staff  ->  IT Fault Desk (application, :8502)  ->  FailSafe AI Gateway (:8000)  ->  AI provider
+                  owns users, tickets, its own DB          owns reliability                  owns the model
+```
+
+- **Report a fault.** Staff describe a fault in plain words. `faultdesk/gateway.py` posts it to `POST /api/v1/fault-reports/summarize` and gets fixed, validated fields back; that file is the only place the application touches AI.
+- **Tickets.** Tickets live in the application's own SQLite database (`data/faultdesk.db`, or `FAULTDESK_DB`), including the reporter's words, which is business data the gateway deliberately never stores. Staff can filter, close, re-open and re-structure tickets.
+- **Honest degradation.** Each ticket shows whether the AI model or the gateway's rule-based fallback structured it. If the gateway itself is unreachable, the report is saved unstructured and can be structured later.
+- **Provider independence in practice.** The sidebar asks the gateway for the default, live (`openai`) or offline (`fake`) provider without any code change. `start-all.ps1` starts it as window 5 and selects the live provider when live mode is on.
+- **Configuration.** `FAULTDESK_GATEWAY_URL` (default `http://127.0.0.1:8000`), optional `FAULTDESK_API_KEY` (a gateway *user* key when authentication is on), `FAULTDESK_PROVIDER`, `FAULTDESK_DB`.
+- **Tests.** `tests/test_faultdesk.py` covers the ticket store, the gateway client (including refusals and outages) and the whole app against a real running gateway, including the gateway-down case.
+
 ### Container deployment (Stage M)
 
 Stage M packages the existing processes without changing their boundaries:
@@ -675,6 +692,10 @@ C:\AI ADAPTER PRJCT\
 │     ├─ fake.py                    # deterministic local provider
 │     ├─ openai.py                  # HTTPX OpenAI chat-completions adapter
 │     └─ factory.py                 # build registry from settings
+├─ faultdesk\                      # IT Fault Desk: example application built on the gateway
+│  ├─ app.py                        # Streamlit UI: report a fault, tickets, how it uses the gateway
+│  ├─ gateway.py                    # the only code that calls the gateway
+│  └─ store.py                      # the application's own SQLite ticket database
 ├─ dashboard\
 │  ├─ __init__.py                   # dashboard package + version
 │  ├─ config.py                     # DASHBOARD_* settings, URL/prefix/key validation
@@ -704,6 +725,7 @@ C:\AI ADAPTER PRJCT\
 │  ├─ test_monitoring.py            # Stage K aggregation, percentiles, auth, metrics
 │  ├─ test_dashboard.py             # Stage L config, client, parsing, formatting, AppTest UI
 │  ├─ test_dashboard_lab.py         # test-lab catalogues, runner, load engine, client probes, checks
+│  ├─ test_faultdesk.py             # example application: ticket store, gateway client, app end to end
 │  ├─ test_deployment.py            # Stage M Dockerfile, Compose, demo, and verifier contracts
 │  ├─ regression\
 │  │  └─ baselines\
@@ -732,6 +754,7 @@ C:\AI ADAPTER PRJCT\
 │  ├─ regression.ps1                # Stage I regression suite + explicit baseline update
 │  ├─ quality.ps1                   # Stage J local mirror of the CI quality gate
 │  ├─ dashboard.ps1                 # Stage L Streamlit launcher with loopback guard
+│  ├─ faultdesk.ps1                 # IT Fault Desk example application launcher (port 8502)
 │  ├─ docker-entrypoint.sh          # Stage M migration retry loop, then exec the service
 │  ├─ demo.ps1                      # Stage M secret generation, Compose lifecycle, verifier
 │  ├─ e2e_demo.py                   # Stage M black-box HTTP deployment verifier
