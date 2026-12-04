@@ -259,3 +259,8 @@ def test_compose_file_is_valid_when_the_docker_cli_is_installed() -> None:
         check=False,
     )
     assert result.returncode == 0, result.stderr
+
+
+def test_opentelemetry_is_capped_below_the_release_that_breaks_fastapi() -> None:
+    pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    assert '"opentelemetry-api>=1.44,<1.46"' in pyproject
