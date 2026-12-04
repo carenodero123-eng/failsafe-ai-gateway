@@ -17,6 +17,7 @@ from servicedesk.gateway import with_default_scheme as servicedesk_scheme
 ROOT = Path(__file__).resolve().parents[1]
 BLUEPRINT = (ROOT / "render.yaml").read_text(encoding="utf-8")
 DASHBOARD_IMAGE = (ROOT / "deploy" / "dashboard.Dockerfile").read_text(encoding="utf-8")
+API_URL = "https://failsafe-gateway-api.onrender.com"
 SERVICEDESK_IMAGE = (ROOT / "deploy" / "servicedesk.Dockerfile").read_text(encoding="utf-8")
 
 
@@ -30,6 +31,15 @@ def _env(block: str, key: str) -> str:
     match = re.search(rf"(?ms)^      - key: {key}\n(.*?)(?=^      - key: |\Z)", block)
     assert match, f"{key} missing"
     return match.group(1)
+
+
+def test_blueprint_never_references_a_reference() -> None:
+    # Render rejects fromService.envVarKey pointing at a variable that is
+    # itself a fromService/fromDatabase reference.
+    referenced = set(re.findall(r"envVarKey: (\w+)", BLUEPRINT))
+    assert referenced
+    for key in referenced:
+        assert "from" not in _env(BLUEPRINT, key), key
 
 
 def test_blueprint_defines_database_and_three_web_services() -> None:
@@ -57,7 +67,8 @@ def test_api_runs_in_production_with_generated_keys_and_no_secret_values() -> No
     assert "generateValue: true" in _env(api, "SECURITY_ADMIN_API_KEYS")
     assert "sync: false" in _env(api, "OPENAI_API_KEY")
     assert "property: connectionString" in _env(api, "DATABASE_URL")
-    assert "envVarKey: RENDER_EXTERNAL_HOSTNAME" in _env(api, "GATEWAY_PUBLIC_HOST")
+    # Render refuses references to references, so nothing reads one.
+    assert "GATEWAY_PUBLIC_HOST" not in BLUEPRINT
 
 
 def test_groq_settings_match_the_groq_manifest() -> None:
@@ -71,13 +82,13 @@ def test_groq_settings_match_the_groq_manifest() -> None:
 
 def test_console_and_help_desk_are_wired_to_the_api_and_password_protected() -> None:
     console = _service("failsafe-gateway-console")
-    assert "envVarKey: GATEWAY_PUBLIC_HOST" in _env(console, "DASHBOARD_API_BASE_URL")
+    assert API_URL in _env(console, "DASHBOARD_API_BASE_URL")
     assert "envVarKey: SECURITY_ADMIN_API_KEYS" in _env(console, "DASHBOARD_ADMIN_API_KEY")
     assert "sync: false" in _env(console, "DASHBOARD_PASSWORD")
     assert '"true"' in _env(console, "DASHBOARD_REQUIRE_PASSWORD")
 
     desk = _service("failsafe-servicedesk")
-    assert "envVarKey: GATEWAY_PUBLIC_HOST" in _env(desk, "SERVICEDESK_GATEWAY_URL")
+    assert API_URL in _env(desk, "SERVICEDESK_GATEWAY_URL")
     # The Help Desk is an ordinary consumer: user key, never the admin key.
     assert "envVarKey: SECURITY_API_KEYS" in _env(desk, "SERVICEDESK_API_KEY")
     assert "SECURITY_ADMIN_API_KEYS" not in desk

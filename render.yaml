@@ -80,15 +80,6 @@ services:
         value: llama-3.3-70b-versatile
       - key: MODEL_VERSION_MANIFEST
         value: config/model_versions.groq.json
-      # The API's own public host name, re-published under a normal key so
-      # the console and the Help Desk can read it (Render documents reading
-      # another service's variables, and a service exposing its own
-      # RENDER_EXTERNAL_HOSTNAME this way).
-      - key: GATEWAY_PUBLIC_HOST
-        fromService:
-          type: web
-          name: failsafe-gateway-api
-          envVarKey: RENDER_EXTERNAL_HOSTNAME
 
   # ------------------------------------------------------------------
   # Operations console and browser test lab (Streamlit), with the test
@@ -105,12 +96,11 @@ services:
     envVars:
       - key: PORT
         value: "8501"
-      # The API's public host name; the console adds https://.
+      # The API's public address. Render derives it from the service name
+      # (Render cannot pass on another service's host name). If Render
+      # adds a suffix because the name is taken, change it under Environment.
       - key: DASHBOARD_API_BASE_URL
-        fromService:
-          type: web
-          name: failsafe-gateway-api
-          envVarKey: GATEWAY_PUBLIC_HOST
+        value: https://failsafe-gateway-api.onrender.com
       - key: DASHBOARD_API_PREFIX
         value: /api/v1
       - key: DASHBOARD_ADMIN_API_KEY
@@ -147,10 +137,7 @@ services:
       - key: PORT
         value: "8502"
       - key: SERVICEDESK_GATEWAY_URL
-        fromService:
-          type: web
-          name: failsafe-gateway-api
-          envVarKey: GATEWAY_PUBLIC_HOST
+        value: https://failsafe-gateway-api.onrender.com
       - key: SERVICEDESK_API_KEY
         fromService:
           type: web
