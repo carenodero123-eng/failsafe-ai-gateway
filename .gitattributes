@@ -1,0 +1,2 @@
+# Shell scripts run on Linux (Docker, Render, Codespaces): keep LF endings.
+*.sh text eol=lf

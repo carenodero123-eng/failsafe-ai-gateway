@@ -1,0 +1,22 @@
+{
+  "name": "FailSafe AI Gateway",
+  "image": "mcr.microsoft.com/devcontainers/python:3.14",
+  "postCreateCommand": "pip install --upgrade pip && pip install -e '.[dev]'",
+  "postStartCommand": "bash .devcontainer/start.sh",
+  "forwardPorts": [8501, 8502, 8000],
+  "portsAttributes": {
+    "8501": { "label": "Operations console", "onAutoForward": "openBrowser" },
+    "8502": { "label": "IT Help Desk", "onAutoForward": "notify" },
+    "8000": { "label": "Gateway API", "onAutoForward": "silent" }
+  },
+  "secrets": {
+    "GROQ_API_KEY": {
+      "description": "Optional. A Groq API key enables the live AI provider; without it the gateway uses its offline Simulated AI.",
+      "documentationUrl": "https://console.groq.com/keys"
+    }
+  },
+  "customizations": {
+    "codespaces": { "openFiles": ["README.md"] },
+    "vscode": { "extensions": ["ms-python.python"] }
+  }
+}

@@ -28,6 +28,18 @@ The whole system runs on [Render](https://render.com), built from this repositor
 - **Live AI** comes from Groq (`llama-3.3-70b-versatile`) through the gateway's OpenAI-compatible provider. Every response states which provider answered and whether fallback was used.
 - **Test speed:** the full test suite takes much longer in the hosted console than on a laptop, because a free instance has a tenth of a CPU.
 
+### Run it from GitHub (Codespaces)
+
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/carenodero123-eng/failsafe-ai-gateway)
+
+No Render and no installation: GitHub starts a private cloud computer in the browser, installs the project and starts the gateway, the console and the IT Help Desk. On the repository page choose **Code → Codespaces → Create codespace on main** (or use the button above). After a few minutes the console opens in a new tab; the Help Desk is on port 8502 in the **PORTS** tab.
+
+- Inside the Codespace there are no passwords or API keys: it is private to whoever opened it.
+- The offline Simulated AI and the fault simulator work straight away. For live AI, add a Codespaces secret named `GROQ_API_KEY` (GitHub → Settings → Codespaces → Secrets) and rebuild or restart the Codespace.
+- The Tests page can run the automated tests here as well.
+- Logs: `/tmp/gateway.log`, `/tmp/console.log`, `/tmp/helpdesk.log`. To restart everything: `bash .devcontainer/start.sh`.
+- Personal GitHub accounts get a free monthly allowance (about 60 hours on the smallest machine). Stop the Codespace when finished.
+
 ### Deploying your own copy
 
 1. In Render choose **New → Blueprint**, select this repository, branch `main`, Blueprint path `render.yaml`.
