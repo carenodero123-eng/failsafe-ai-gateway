@@ -197,27 +197,27 @@ def _run_checks(args: argparse.Namespace) -> None:
         if second.get("model") != "fake-large":
             raise DemoFailure("generation 2 did not honor the requested model")
 
-        fault = _json(
+        helpdesk = _json(
             _request(
                 client,
                 "POST",
-                f"{base_url}/api/v1/fault-reports/summarize",
-                label="fault report",
+                f"{base_url}/api/v1/helpdesk/summarize",
+                label="help-desk message",
                 headers=user_headers,
                 body={
-                    "report": (
-                        f"{marker}: Pump 7 bearing overheated to 95 C; "
-                        "line stopped for 20 minutes."
+                    "message": (
+                        f"{marker}: my VPN disconnects every few minutes and "
+                        "I cannot work."
                     )
                 },
             ),
-            "fault report",
+            "help-desk message",
         )
-        extraction = fault.get("extraction")
+        extraction = helpdesk.get("extraction")
         if extraction not in {"provider", "deterministic"}:
-            raise DemoFailure("fault report returned an unknown extraction mode")
-        if not isinstance(fault.get("summary"), dict):
-            raise DemoFailure("fault report did not return a summary")
+            raise DemoFailure("help-desk message returned an unknown extraction mode")
+        if not isinstance(helpdesk.get("summary"), dict):
+            raise DemoFailure("help-desk message did not return a summary")
 
         unknown = _request(
             client,
@@ -272,7 +272,7 @@ def _run_checks(args: argparse.Namespace) -> None:
         kind_names = {
             item.get("kind") for item in kinds if isinstance(item, dict)
         }
-        if not {"generation", "fault_report"} <= kind_names:
+        if not {"generation", "helpdesk"} <= kind_names:
             raise DemoFailure("monitoring summary is missing a request kind")
         print(
             "summary: "

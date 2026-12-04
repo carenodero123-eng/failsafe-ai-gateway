@@ -1,6 +1,6 @@
 {
   "body": {
-    "completion_tokens": 21,
+    "completion_tokens": 26,
     "cost_usd": 0.0,
     "extraction": "deterministic",
     "extraction_reason": "ai_invalid_json",
@@ -8,24 +8,22 @@
     "fallback_used": false,
     "missing_fields": [],
     "model": "fake-small",
-    "prompt_tokens": 139,
+    "prompt_tokens": 188,
     "provider": "fake",
     "providers_tried": [
       "fake"
     ],
-    "request_id": "regression-fault-deterministic-001",
+    "request_id": "regression-helpdesk-deterministic-001",
     "retry_count": 0,
     "selected_provider": "fake",
     "summary": {
-      "action_taken": "Replaced bearing",
-      "downtime": "12 minutes",
-      "fault_description": "bearing overheating",
-      "machine": "Conveyor 3",
-      "severity": "high",
-      "temperature": 87.0,
-      "temperature_unit": "C"
+      "affected_system": "Outlook",
+      "category": "email",
+      "priority": "medium",
+      "suggested_action": "Check the mailbox status and the user's email client connection",
+      "summary": "Hi IT, Outlook keeps crashing when I open shared calendars"
     },
-    "total_tokens": 160
+    "total_tokens": 214
   },
   "status_code": 200
 }

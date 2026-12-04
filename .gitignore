@@ -37,3 +37,6 @@ artifacts/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Private write-ups (kept local)
+report/

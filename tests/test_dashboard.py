@@ -276,7 +276,7 @@ def test_formatting_helpers() -> None:
 _METRICS_TEXT = """# HELP ai_adapter_requests_total Requests.
 # TYPE ai_adapter_requests_total counter
 ai_adapter_requests_total{kind="generation",provider="fake",status="success"} 2
-ai_adapter_requests_total{kind="fault_report",provider="fake",status="degraded"} 1
+ai_adapter_requests_total{kind="helpdesk",provider="fake",status="degraded"} 1
 ai_adapter_requests_total{kind="generation",provider="fake",status="error"} 1
 ai_adapter_accepted_results_total{kind="generation"} 2
 ai_adapter_errors_total{kind="generation",error_code="provider_timeout"} 1
@@ -618,17 +618,12 @@ def dashboard_api(tmp_path: Path) -> Iterator[str]:
                 },
             )
             assert generation.status_code == 200
-            fault = http.post(
-                "/api/v1/fault-reports/summarize",
+            helpdesk = http.post(
+                "/api/v1/helpdesk/summarize",
                 headers=headers,
-                json={
-                    "report": (
-                        "Pump P-101 reported high vibration for 5 minutes "
-                        "at 80 C."
-                    )
-                },
+                json={"message": "My VPN disconnects every few minutes."},
             )
-            assert fault.status_code == 200
+            assert helpdesk.status_code == 200
         yield base_url
     finally:
         server.should_exit = True

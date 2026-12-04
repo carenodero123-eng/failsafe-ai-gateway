@@ -109,6 +109,11 @@ class DatabaseManager:
             return
         async with self._engine.begin() as connection:
             await connection.run_sync(Base.metadata.create_all)
+            # Same relabel as migration 20261204_0002, for databases that are
+            # created automatically instead of through Alembic. Idempotent.
+            await connection.execute(
+                text("UPDATE request_logs SET kind = 'helpdesk' WHERE kind = 'fault_report'")
+            )
 
     async def ping(self) -> None:
         async with self._engine.connect() as connection:

@@ -2,7 +2,7 @@
 
 Monitoring views use the read-only admin ``GET`` endpoints. The test lab also
 sends requests to the two business endpoints (``/generate`` and
-``/fault-reports/summarize``) exactly as any client application would. The
+``/helpdesk/summarize``) exactly as any client application would. The
 dashboard never calls an admin write operation: it cannot change providers,
 budgets, keys or configuration.
 """
@@ -33,12 +33,12 @@ from dashboard.testing import Probe
 _PROVIDER = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
 _REQUEST_ID = re.compile(r"^[A-Za-z0-9._-]{8,64}$")
 _KEPT_HEADERS = ("x-request-id", "x-ratelimit-limit", "x-ratelimit-remaining", "retry-after")
-_WRITE_PATHS = frozenset({"/generate", "/fault-reports/summarize"})
+_WRITE_PATHS = frozenset({"/generate", "/helpdesk/summarize"})
 _CODE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]+")
 _RETRYABLE_STATUS = frozenset({429, 502, 503, 504})
 _WINDOWS = frozenset({"15m", "1h", "6h", "24h", "7d", "30d"})
-_KINDS = frozenset({"generation", "fault_report"})
+_KINDS = frozenset({"generation", "helpdesk"})
 _STATUSES = frozenset({"success", "degraded", "error"})
 
 
@@ -396,18 +396,20 @@ class ApiClient:
             body["max_tokens"] = max_tokens
         return self.probe("POST", "/generate", json=body)
 
-    def summarize_fault(
+    def summarize_message(
         self,
-        report: str,
+        message: str,
         *,
         provider: str | None = None,
         model: str | None = None,
     ) -> Probe:
+        """Send an IT help-desk message to the gateway's AI feature."""
+
         if provider is not None and not _PROVIDER.fullmatch(provider):
             raise _invalid_filter("The provider name is invalid.")
-        body: dict[str, object] = {"report": report}
+        body: dict[str, object] = {"message": message}
         if provider:
             body["provider"] = provider
         if model:
             body["model"] = model
-        return self.probe("POST", "/fault-reports/summarize", json=body)
+        return self.probe("POST", "/helpdesk/summarize", json=body)

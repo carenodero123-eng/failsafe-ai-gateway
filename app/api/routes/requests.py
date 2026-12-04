@@ -28,7 +28,7 @@ router = APIRouter(prefix="/requests", tags=["requests"])
 async def list_request_logs(
     _admin: AdminDep,
     service: RequestLogServiceDep,
-    kind: Literal["generation", "fault_report"] | None = Query(default=None),
+    kind: Literal["generation", "helpdesk"] | None = Query(default=None),
     status: Literal["success", "degraded", "error"] | None = Query(default=None),
     provider: str | None = Query(
         default=None,

@@ -9,7 +9,7 @@ from fastapi import Depends, Request, Response
 from app.budget.manager import BudgetManager
 from app.core.config import Settings
 from app.database.service import RequestLogService
-from app.faults.service import FaultReportService
+from app.helpdesk.service import HelpdeskService
 from app.model_catalog.versions import ModelCatalog
 from app.monitoring.metrics import MetricsCollector
 from app.monitoring.service import MonitoringService
@@ -48,8 +48,8 @@ def get_budget_manager(request: Request) -> BudgetManager:
     return request.app.state.budget_manager
 
 
-def get_fault_report_service(request: Request) -> FaultReportService:
-    return request.app.state.fault_report_service
+def get_helpdesk_service(request: Request) -> HelpdeskService:
+    return request.app.state.helpdesk_service
 
 
 def get_request_log_service(request: Request) -> RequestLogService:
@@ -74,9 +74,7 @@ SettingsDep = Annotated[Settings, Depends(get_app_settings)]
 SecurityManagerDep = Annotated[SecurityManager, Depends(get_security_manager)]
 RateLimiterDep = Annotated[RateLimiter, Depends(get_rate_limiter)]
 BudgetManagerDep = Annotated[BudgetManager, Depends(get_budget_manager)]
-FaultReportServiceDep = Annotated[
-    FaultReportService, Depends(get_fault_report_service)
-]
+HelpdeskServiceDep = Annotated[HelpdeskService, Depends(get_helpdesk_service)]
 RequestLogServiceDep = Annotated[
     RequestLogService, Depends(get_request_log_service)
 ]

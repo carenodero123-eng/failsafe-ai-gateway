@@ -197,7 +197,7 @@ def test_verifier_covers_the_deployed_surface_without_printing_secrets() -> None
         "/health/live",
         "/health/ready",
         "/api/v1/generate",
-        "/api/v1/fault-reports/summarize",
+        "/api/v1/helpdesk/summarize",
         "/api/v1/monitoring/summary",
         "/api/v1/monitoring/metrics",
         "/api/v1/requests",

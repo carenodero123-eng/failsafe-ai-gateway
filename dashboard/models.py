@@ -69,7 +69,7 @@ class PerformanceSummary(BaseModel):
 
 
 class KindPerformanceSummary(PerformanceSummary):
-    kind: Literal["generation", "fault_report"]
+    kind: Literal["generation", "helpdesk"]
 
 
 class ProviderPerformanceSummary(PerformanceSummary):
@@ -141,7 +141,7 @@ class RequestLogItem(BaseModel):
 
     id: int = Field(ge=1)
     request_id: str
-    kind: Literal["generation", "fault_report"]
+    kind: Literal["generation", "helpdesk"]
     occurred_at: datetime
     auth_role: str | None = None
     selected_provider: str | None = None

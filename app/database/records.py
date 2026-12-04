@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Literal
 
-RequestLogKind = Literal["generation", "fault_report"]
+RequestLogKind = Literal["generation", "helpdesk"]
 RequestLogStatus = Literal["success", "degraded", "error"]
 
 _ZERO = Decimal("0.000000")

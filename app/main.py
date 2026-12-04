@@ -18,7 +18,7 @@ from app.budget.factory import build_budget_manager
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging
 from app.database.factory import build_database, build_request_log_service
-from app.faults.factory import build_fault_report_service
+from app.helpdesk.factory import build_helpdesk_service
 from app.model_catalog.errors import ModelCatalogConfigurationError
 from app.model_catalog.factory import build_model_catalog
 from app.monitoring.factory import build_metrics_collector, build_monitoring_service
@@ -69,7 +69,7 @@ def create_app(
     if provider_router is None:
         provider_router = build_provider_router(settings, registry, budget=budget_manager)
 
-    fault_report_service = build_fault_report_service(
+    helpdesk_service = build_helpdesk_service(
         settings, provider_router, budget_manager
     )
     database = build_database(settings)
@@ -119,7 +119,7 @@ def create_app(
                 "budget_enforcement": budget_manager.enforcement_enabled,
                 "budget_daily_usd": float(settings.budget_daily_usd),
                 "budget_monthly_usd": float(settings.budget_monthly_usd),
-                "fault_report_max_tokens": settings.fault_report_max_tokens,
+                "helpdesk_max_tokens": settings.helpdesk_max_tokens,
                 "database_enabled": database is not None,
                 "database_dialect": (
                     database.dialect if database is not None else None
@@ -171,7 +171,7 @@ def create_app(
     app.state.security_manager = security_manager
     app.state.rate_limiter = rate_limiter
     app.state.budget_manager = budget_manager
-    app.state.fault_report_service = fault_report_service
+    app.state.helpdesk_service = helpdesk_service
     app.state.database = database
     app.state.request_log_service = request_log_service
     app.state.metrics_collector = metrics_collector

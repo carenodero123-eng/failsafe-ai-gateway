@@ -85,7 +85,7 @@ class Settings(BaseSettings):
 
     model_version_manifest: str = ""
 
-    fault_report_max_tokens: int = Field(default=512, ge=1, le=8192)
+    helpdesk_max_tokens: int = Field(default=512, ge=1, le=8192)
 
     database_enabled: bool = False
     database_url: SecretStr = SecretStr(

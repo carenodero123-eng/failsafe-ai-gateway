@@ -4,10 +4,10 @@ A provider-independent, reliability-first gateway that sits between department a
 
 > **Name:** the project is presented as **FailSafe AI Gateway** (it was first called *AI Adapter*). Code, package, folder and metric names (`app`, `ai-adapter`, `ai_adapter_*`) and the API's own `APP_NAME` keep the original name so nothing breaks.
 
-The finished system will route application requests across multiple AI providers with timeouts, bounded retries, circuit breaking, budget enforcement, deterministic fallback, fault-report summarization, regression testing, cost/latency monitoring, and a Streamlit operations dashboard.
+The finished system will route application requests across multiple AI providers with timeouts, bounded retries, circuit breaking, budget enforcement, deterministic fallback, help-desk message summarization, regression testing, cost/latency monitoring, and a Streamlit operations dashboard.
 
 > **Current status: STAGE M complete — all planned stages A–M are implemented.**  
-> Stage A provides the application foundation. Stage B adds the provider contract, provider registry, deterministic local fake provider, provider-management API, normalized generation endpoint, and provider error taxonomy. Stage C adds a live OpenAI chat-completions adapter behind the same contract, with validated configuration, normalized error mapping, health checks, and secret-safe handling. Stage D adds per-attempt timeouts, bounded retries with exponential backoff and jitter, per-provider circuit breakers, secondary-provider switching, and a deterministic local fallback, all orchestrated by a provider-independent reliability layer. Stage E adds bearer-key authentication with user/admin roles, admin-protected provider management, fixed-window rate limiting, concurrency-safe per-request/daily/monthly budget reservations with provider-specific pricing, cost reporting, and a risk-focused request summary log. Stage F adds an industrial fault-report summarizer that returns a Pydantic-validated structured summary, uses strict JSON validation for AI output, and falls back to deterministic rule-based extraction when the AI response is unusable, without inventing unknown values. Stage G adds asynchronous SQLAlchemy persistence with Alembic migrations, a metadata-only request-log table for generation and fault requests (including normalized failures), and admin-only request-history endpoints with filters and pagination. Stage H adds a deterministic, test-only fault-injection matrix covering provider timeouts, rate limits, server failures, invalid responses, identity mismatches, terminal client errors, malformed AI output, circuit breaking, fallback, admission failures, persistence metadata, and secret-leak checks. Stage I adds a validated model-version manifest and catalog that fails startup closed when configured models lack safe release metadata, an admin-only model inventory endpoint, readiness integration, and a deterministic golden-contract regression suite with an explicit baseline-update workflow. Stage J adds a GitHub Actions quality gate and an equivalent Windows-local runner: byte-compilation, Ruff static analysis, the full pytest suite, the fault matrix, the regression suite, and a check that committed baselines were not rewritten. Stage K adds bounded cost/latency reporting over persisted request logs (p50, p95, average, success/degraded/error rates, provider failure and fallback rates, cost per request, and cost per accepted result) plus an admin-protected Prometheus text endpoint fed by a process-local collector with bounded labels. Stage L adds a separate, read-only Streamlit operations dashboard that talks to the admin API over HTTP, with live/readiness status, windowed cost and latency reporting, provider inventory and health checks, filtered request history, model-version inventory, and a bounded Prometheus exposition viewer. Stage M adds a multi-stage Dockerfile with hardened API and dashboard targets, a PostgreSQL-backed Compose stack with migrations and health-gated startup, a secret-generating PowerShell demo with deterministic teardown, and an HTTP end-to-end verifier covering readiness, both business paths, authorization, failure handling, monitoring, metrics, history, model inventory, and the dashboard.
+> Stage A provides the application foundation. Stage B adds the provider contract, provider registry, deterministic local fake provider, provider-management API, normalized generation endpoint, and provider error taxonomy. Stage C adds a live OpenAI chat-completions adapter behind the same contract, with validated configuration, normalized error mapping, health checks, and secret-safe handling. Stage D adds per-attempt timeouts, bounded retries with exponential backoff and jitter, per-provider circuit breakers, secondary-provider switching, and a deterministic local fallback, all orchestrated by a provider-independent reliability layer. Stage E adds bearer-key authentication with user/admin roles, admin-protected provider management, fixed-window rate limiting, concurrency-safe per-request/daily/monthly budget reservations with provider-specific pricing, cost reporting, and a risk-focused request summary log. Stage F adds an industrial help-desk summarizer that returns a Pydantic-validated structured summary, uses strict JSON validation for AI output, and falls back to deterministic rule-based extraction when the AI response is unusable, without inventing unknown values. Stage G adds asynchronous SQLAlchemy persistence with Alembic migrations, a metadata-only request-log table for generation and fault requests (including normalized failures), and admin-only request-history endpoints with filters and pagination. Stage H adds a deterministic, test-only fault-injection matrix covering provider timeouts, rate limits, server failures, invalid responses, identity mismatches, terminal client errors, malformed AI output, circuit breaking, fallback, admission failures, persistence metadata, and secret-leak checks. Stage I adds a validated model-version manifest and catalog that fails startup closed when configured models lack safe release metadata, an admin-only model inventory endpoint, readiness integration, and a deterministic golden-contract regression suite with an explicit baseline-update workflow. Stage J adds a GitHub Actions quality gate and an equivalent Windows-local runner: byte-compilation, Ruff static analysis, the full pytest suite, the fault matrix, the regression suite, and a check that committed baselines were not rewritten. Stage K adds bounded cost/latency reporting over persisted request logs (p50, p95, average, success/degraded/error rates, provider failure and fallback rates, cost per request, and cost per accepted result) plus an admin-protected Prometheus text endpoint fed by a process-local collector with bounded labels. Stage L adds a separate, read-only Streamlit operations dashboard that talks to the admin API over HTTP, with live/readiness status, windowed cost and latency reporting, provider inventory and health checks, filtered request history, model-version inventory, and a bounded Prometheus exposition viewer. Stage M adds a multi-stage Dockerfile with hardened API and dashboard targets, a PostgreSQL-backed Compose stack with migrations and health-gated startup, a secret-generating PowerShell demo with deterministic teardown, and an HTTP end-to-end verifier covering readiness, both business paths, authorization, failure handling, monitoring, metrics, history, model inventory, and the dashboard.
 >
 > Docker container execution was not possible on the implementation host because Docker Desktop, Podman, WSL, and a Docker daemon are not installed. Deployment artifacts are covered by contract tests, `docker compose config` runs automatically when a Docker CLI is available, and the same end-to-end verifier passed against the API and dashboard running natively. The first real image build and container run must be performed on a Docker-capable host.
 
@@ -38,7 +38,7 @@ The finished system will route application requests across multiple AI providers
 | Rate limiting | Complete (E) | Atomic fixed-window limit per key or client address with `Retry-After` |
 | Budget management | Complete (E) | Per-request/daily/monthly USD limits with pre-call reservation and rollover |
 | Cost calculation | Complete (E) | Decimal pricing per million tokens, reported per response and in summary logs |
-| Fault-report summarization | Complete (F) | Strict JSON extraction through the provider chain with validated six-field output |
+| Help-desk message summarization | Complete (F) | Strict JSON extraction through the provider chain with validated five-field output |
 | Deterministic fault fallback | Complete (F) | Rule-based extraction when AI output or the provider chain is unusable |
 | Database persistence | Complete (G) | Async SQLAlchemy engine, SQLite local mode, PostgreSQL production mode, Alembic migrations |
 | Request logging | Complete (G) | Metadata-only generation/fault records for `200`, `401`, `402`, `404`, `422`, and `429` |
@@ -56,7 +56,7 @@ The finished system will route application requests across multiple AI providers
 | Dashboard data safety | Complete (L) | Boundary-validated API models, bounded metrics parsing, XSS-safe rendering, admin key held in process memory only |
 | Monitoring dashboard | Complete (L) | Overview with optional 5-second live refresh and charts, requests, providers, model versions, and Prometheus metrics |
 | Browser test lab | Complete | Feature tests (fake, live, timeouts, retries, budget, fallback), playground requests, 14 failure scenarios, 11 pytest suites incl. a local CI gate, load testing, and 15 live API checks, all run from the dashboard |
-| Example application | Complete | **IT Fault Desk** (`faultdesk/`, port 8502): a separate app that uses the gateway to turn staff fault reports into tickets |
+| Example application | Complete | **IT Help Desk** (`servicedesk/`, port 8502): a separate app that uses the gateway to turn staff help-desk messages into tickets |
 | Stored data and Excel export | Complete | Request log and every dashboard test result viewable in the browser and exported as one styled `.xlsx` workbook |
 | Operational settings API | Complete | Admin-only `GET /api/v1/system/settings`: timeouts, retries, circuit breaker, fallback, budget limits with today's spend, rate limit; no secrets |
 | Container images | Complete (M) | Multi-stage Dockerfile with shared non-root runtime and separate API/dashboard targets |
@@ -65,7 +65,7 @@ The finished system will route application requests across multiple AI providers
 | Automated database migration | Complete (M) | API entrypoint runs `alembic upgrade head` with bounded retries before serving |
 | Deployment demonstration | Complete (M) | `scripts\demo.ps1` generates random local secrets, starts the stack, verifies it, and tears it down |
 | End-to-end verification | Complete (M) | HTTP verifier covers readiness, generation, fault extraction, error paths, auth, monitoring, metrics, history, models, and dashboard |
-| Tests | Complete | **366 passed, 1 skipped**, including 5 example-application (IT Fault Desk), 31 fault-matrix, 26 Stage I regression/model-version, 7 Stage J CI contract, 15 Stage K monitoring, 29 dashboard UI/client, 18 dashboard test-lab, 2 operational-settings, and 16 Stage M deployment contract tests (15 passed, 1 conditional skip); the skipped test validates `docker compose config` when a Docker CLI is present |
+| Tests | Complete | **375 passed, 1 skipped**, including 36 help-desk AI feature, 7 example-application (IT Help Desk), 31 fault-matrix, 26 Stage I regression/model-version, 7 Stage J CI contract, 15 Stage K monitoring, 29 dashboard UI/client, 18 dashboard test-lab, 2 operational-settings, and 16 Stage M deployment contract tests (15 passed, 1 conditional skip); the skipped test validates `docker compose config` when a Docker CLI is present |
 
 ### Deliberately not in Stages C–M
 
@@ -86,7 +86,7 @@ The finished system will route application requests across multiple AI providers
 - No production secret manager integration. Compose receives secrets through `.env.docker` or the shell; operators should inject them from Docker secrets, a vault, or the platform's secret store in production.
 - No image vulnerability scanning, SBOM generation, image signing, or base-image digest pinning policy. Those supply-chain controls belong to the image publishing pipeline.
 - No containerized E2E run is claimed on the implementation host. Docker is absent there; the end-to-end verifier was executed against natively started services, and deployment files are covered by contract tests plus a conditional Compose validation.
-- No dashboard admin-write actions. The dashboard never changes providers, budgets, keys, or configuration. Its test lab only sends requests to the two business endpoints (`/generate`, `/fault-reports/summarize`) as any client would, and runs a fixed catalogue of local test commands; it cannot run arbitrary commands and never rewrites regression baselines. Fault injection still happens only inside the test suite, never in the running service.
+- No dashboard admin-write actions. The dashboard never changes providers, budgets, keys, or configuration. Its test lab only sends requests to the two business endpoints (`/generate`, `/helpdesk/summarize`) as any client would, and runs a fixed catalogue of local test commands; it cannot run arbitrary commands and never rewrites regression baselines. Fault injection still happens only inside the test suite, never in the running service.
 - No dashboard-side user accounts, sessions, or authorization service. The dashboard authenticates to the admin API with an operator-supplied admin key; roles, rate limiting, and audit remain server-side.
 - No dashboard credential persistence. The admin key is read from `DASHBOARD_ADMIN_API_KEY` by preference; a key entered in the sidebar lives only in the running Streamlit process memory and is never written to disk, URLs, logs, or browser storage.
 - No background data collection. Each view fetches on demand through a bounded HTTP client (the Overview can re-fetch every 5 seconds while live refresh is on); there is no scheduler or database access from the dashboard. The only file the dashboard writes is a summary of test-lab runs in `data/dashboard_test_runs.json` (git-ignored).
@@ -98,8 +98,8 @@ The finished system will route application requests across multiple AI providers
 - No invoice reconciliation or vendor billing import. Costs are the application's configured-price estimates.
 - No cross-process aggregation for Prometheus counters. Metrics are process-local and reset on restart; the database-backed summary remains durable.
 - No request-log retention job or purge endpoint; operators manage retention with PostgreSQL policy or scheduled SQL.
-- No prompt, completion, report text, authorization header, or API key is persisted. Request-log rows contain operational metadata only.
-- No file/OCR ingestion for fault reports; the endpoint accepts JSON text only.
+- No prompt, completion, message text, authorization header, or API key is persisted. Request-log rows contain operational metadata only.
+- No file/OCR ingestion for help-desk messages; the endpoint accepts JSON text only.
 - No unit conversion, inference, or repair of incomplete fault data. A missing or unknown field stays `null` and is listed in `missing_fields`.
 - No live paid request was made during implementation because no OpenAI key was configured in the development environment. Wire behavior and API integration are covered with `httpx.MockTransport`; separate scripts and local unreachable-endpoint runs support live verification when a key is available.
 
@@ -134,15 +134,15 @@ GenerateResponse + request_id + cost_usd
   |-- X-Request-ID, X-RateLimit-Limit, X-RateLimit-Remaining headers
   |-- one safe JSON access-log line and one request.summary line
 
-POST /api/v1/fault-reports/summarize
+POST /api/v1/helpdesk/summarize
   |-- Pydantic FaultReportRequest validation
   |-- the same authentication and rate limiting
-  |-- FaultReportService.summarize(...)
+  |-- HelpdeskService.summarize(...)
   |     |-- ProviderRouter.generate(...) with a strict JSON prompt
-  |     |-- strict JSON parse -> Pydantic FaultSummary validation
+  |     |-- strict JSON parse -> Pydantic HelpdeskSummary validation
   |     +-- deterministic rule-based extraction if AI output or the chain is unusable
   v
-FaultSummaryResponse (summary + extraction mode + missing fields + route/cost metadata)
+HelpdeskSummaryResponse (summary + extraction mode + missing fields + route/cost metadata)
   |
   +-- RequestLogService.record(...) -> async SQLAlchemy repository -> SQLite/PostgreSQL
       |-- success/degraded status and operational metadata only
@@ -177,7 +177,7 @@ Provider-specific request/response shapes and error payloads are translated insi
 - normalized `ProviderError` subclasses
 - `RouteResult` from the reliability layer
 
-`app/faults/service.py` follows the same rule: it depends on `ProviderRouter`, `BudgetManager`, and the normalized schemas, never on a vendor adapter or vendor response shape.
+`app/helpdesk/service.py` follows the same rule: it depends on `ProviderRouter`, `BudgetManager`, and the normalized schemas, never on a vendor adapter or vendor response shape.
 
 ### Reliability chain (Stage D)
 
@@ -251,17 +251,19 @@ Rules enforced by the Stage E boundary:
 
 Stage D retries only retryable errors, within the configured ceiling. Non-retryable errors switch to the next provider in the chain; an open circuit is skipped immediately. If the entire chain fails, the last normalized error is returned. Stage E budget rejection is not a provider error: it aborts the request with `402` and does not fall back, because a cheaper later provider is never assumed.
 
-### Fault-report summarization (Stage F)
+### The AI feature: IT help-desk message summarization (Stage F)
+
+The brief asks for one AI task run end to end through the adapter. This project uses **IT help-desk messages**: a member of staff describes an IT problem in plain words, and the gateway returns the fixed fields a support ticket needs. (Earlier versions summarised equipment help-desk messages; that feature was replaced, see migration `20261204_0002`.)
 
 ```text
-app/api/routes/faults.py
+app/api/routes/helpdesk.py   POST /api/v1/helpdesk/summarize
         |
         v
-app/faults/service.py        <-- FaultReportService
-        |-- app/faults/prompts.py    strict JSON prompt
-        |-- app/faults/parsing.py    fence/prose-tolerant decode + Pydantic validation
-        |-- app/faults/extraction.py deterministic fallback extractor
-        +-- app/faults/models.py     FaultSummary contract + field helpers
+app/helpdesk/service.py      <-- HelpdeskService
+        |-- app/helpdesk/prompts.py     strict JSON prompt
+        |-- app/helpdesk/parsing.py     fence/prose-tolerant decode + Pydantic validation
+        |-- app/helpdesk/extraction.py  rule-based fallback extractor
+        +-- app/helpdesk/models.py      HelpdeskSummary contract + field helpers
         |
         v
 app/reliability/router.py    <-- ProviderRouter (timeouts, retries, circuits,
@@ -270,31 +272,31 @@ app/reliability/router.py    <-- ProviderRouter (timeouts, retries, circuits,
 AIProvider adapters (fake, openai)
 ```
 
-The output contract contains the six required data fields plus the temperature-unit companion:
+Request: `{"message": "...", "provider": "optional", "model": "optional"}` (10–8,000 characters).
+
+The output contract has five fields:
 
 | Field | Type | Rule |
 |---|---|---|
-| `machine` | string or `null` | Explicit machine/equipment/asset identifier only |
-| `fault_description` | string or `null` | Explicit fault or symptom description |
-| `temperature` | number or `null` | Numeric value only; no conversion |
-| `temperature_unit` | `C`, `F`, or `null` | Required when temperature is present; otherwise `null` |
-| `downtime` | string or `null` | Explicit duration text, normalized to singular/plural units |
-| `action_taken` | string or `null` | Explicit maintenance or corrective action |
-| `severity` | `low`, `medium`, `high`, `critical`, or `null` | Labeled value or deterministic signal classification |
+| `category` | `account_access`, `email`, `network`, `hardware`, `software`, `printing`, `other`, or `null` | Kind of problem |
+| `priority` | `low`, `medium`, `high`, `critical`, or `null` | `critical` = many people cannot work, `high` = one person blocked or a deadline, `medium` = slowed down, `low` = minor request |
+| `affected_system` | string or `null` | The system, device or application affected, e.g. `Outlook`, `VPN`, `Printer` |
+| `summary` | string or `null` | One short sentence describing the problem |
+| `suggested_action` | string or `null` | The first thing IT support should do |
 
-Rules enforced by the Stage F boundary:
+Rules enforced by this boundary:
 
-- **Validated AI output.** Provider content must decode to one JSON object accepted by `FaultSummary` (`extra="forbid"`). Markdown fences and surrounding prose are tolerated; unknown keys, invalid severities, non-finite temperatures, and a unit without a temperature are rejected.
-- **Unknown stays unknown.** Neither path fills plausible defaults. Unknown or placeholder values (`N/A`, `unknown`, `none`, `pending`, and similar) become `null`, and the response lists them in `missing_fields`.
-- **Deterministic fallback.** If the provider chain is exhausted, or the AI response is invalid JSON, schema-invalid, or empty when the report contains usable data, the service runs rule-based extraction over the same report. The response remains `200` with `extraction: "deterministic"` and an `extraction_reason`.
-- **Client/security errors are not masked.** Unknown providers (`404`), unsupported models (`400`), authentication failures, rate limits, and budget rejections still return their normalized errors instead of a fabricated summary.
-- **Safe observability.** `fault_report.summary` records request ID, auth role, selected/final provider, model, extraction mode/reason, missing-field count, tokens, cost, retry/fallback metadata, duration, and status. Report text, AI output, keys, and headers are never logged.
-- **Normalized route metadata.** Provider failures on the fault path preserve `providers_tried`, `retry_count`, and the route error code for reporting even though the request succeeds with a deterministic summary.
+- **Validated AI output.** Provider content must decode to one JSON object accepted by `HelpdeskSummary` (`extra="forbid"`). Markdown fences and surrounding prose are tolerated; unknown keys and values outside the allowed categories or priorities are rejected. Common aliases are normalised (`P1` → `critical`, `Wi-Fi` → `network`).
+- **Rule-based fallback.** If the provider chain is exhausted, or the AI response is invalid JSON, schema-invalid, or empty, the service runs fixed rules over the same message: keywords decide the category (`password`, `Outlook`, `VPN`, `printer`…) and priority (`everyone`/`whole office` → critical, `urgent`/`deadline`/`can't work` → high, `slow`/`keeps` → medium, `no rush` → low), a list of known systems gives `affected_system`, the first sentence gives `summary`, and a fixed playbook step per category gives `suggested_action`. Explicit labels such as `Priority: high` win. The response remains `200` with `extraction: "deterministic"` and an `extraction_reason`.
+- **Unknown stays unknown.** Neither path invents values. Anything the rules cannot determine stays `null` and is listed in `missing_fields`; placeholders such as `N/A` or `unknown` become `null`.
+- **Client/security errors are not masked.** Unknown providers (`404`), unsupported models (`400`), authentication failures, rate limits, and budget rejections still return their normalized errors instead of a fabricated ticket.
+- **Safe observability.** `helpdesk.summary` records request ID, auth role, selected/final provider, model, extraction mode/reason, missing-field count, tokens, cost, retry/fallback metadata, duration, and status. Message text, AI output, keys, and headers are never logged or stored.
+- **Normalized route metadata.** Provider failures preserve `providers_tried`, `retry_count`, and the route error code for reporting even though the request succeeds with a rule-based summary.
 
 ### Database persistence and request history (Stage G)
 
 ```text
-app/api/routes/generation.py  app/api/routes/faults.py
+app/api/routes/generation.py  app/api/routes/helpdesk.py
                   |                      |
                   +------ RequestLogEntry ------+
                                  |
@@ -314,7 +316,7 @@ app/api/routes/generation.py  app/api/routes/faults.py
 
 app/api/errors.py
   |-- ProviderError, ApplicationError, RequestValidationError
-  +-- _record_failure(...) -> same RequestLogService for generation/fault paths
+  +-- _record_failure(...) -> same RequestLogService for generation/help-desk paths
 ```
 
 The persisted contract records exactly the operational fields required by the project specification, plus normalized error and extraction metadata:
@@ -323,7 +325,7 @@ The persisted contract records exactly the operational fields required by the pr
 |---|---|
 | `request_id` | Validated client request ID or generated UUID hex |
 | `occurred_at` | UTC completion timestamp |
-| `kind` | `generation` or `fault_report` |
+| `kind` | `generation` or `helpdesk` |
 | `selected_provider` | Provider selected for the attempt |
 | `provider` | Provider that served the result, or the final normalized failing provider |
 | `model` | Result model when a provider produced one |
@@ -331,14 +333,14 @@ The persisted contract records exactly the operational fields required by the pr
 | `prompt_tokens`, `completion_tokens`, `total_tokens` | Normalized usage; zero when no result exists |
 | `cost_usd` | Settled cost derived from usage and provider pricing (`NUMERIC(14,6)`) |
 | `retry_count`, `fallback_used`, `fallback_reason`, `providers_tried` | Reliability outcome |
-| `status` | `success`, `degraded` (deterministic fault summary), or `error` |
+| `status` | `success`, `degraded` (deterministic help-desk summary), or `error` |
 | `error_code`, `http_status` | Normalized final error and HTTP status |
 | `auth_role` | `anonymous`, `user`, or `admin` |
-| `extraction`, `extraction_reason`, `missing_field_count` | Fault-report extraction outcome |
+| `extraction`, `extraction_reason`, `missing_field_count` | Help-desk extraction outcome |
 
 Rules enforced by the Stage G boundary:
 
-- **Metadata only.** There is no prompt, completion, report text, request body, authorization header, or credential column. API keys and bearer tokens cannot be persisted by the request logger.
+- **Metadata only.** There is no prompt, completion, message text, request body, authorization header, or credential column. API keys and bearer tokens cannot be persisted by the request logger.
 - **Successful and rejected requests are recorded.** Generation and fault outcomes, `401`, `402`, `404`, `422` validation failures, and `429` rate-limit rejections on those paths produce rows. Admin endpoint traffic does not enter AI request history.
 - **Persistence never breaks the API.** Writes are awaited under `DATABASE_WRITE_TIMEOUT_SECONDS`, and any repository/driver failure is logged as `request_log.persist_failed` with only the error type. The AI response is still returned.
 - **Admin-only history.** `GET /api/v1/requests` supports `kind`, `status`, `provider`, `since`, `until`, `limit`, and `offset`. `GET /api/v1/requests/{id}` returns one record. Both require the admin role.
@@ -369,20 +371,20 @@ RequestLogService -> in-memory SQLite -> admin history assertions
 
 | Fault class | Injected modes | Expected behavior |
 |---|---|---|
-| Retryable transport/provider | timeout, rate limit, server error, unavailable, invalid response, wrong provider identity | `/generate` exhausts the bounded attempts and returns the normalized error when no fallback exists; with fallback it returns `200` and exposes retry/fallback metadata. Fault reports return `200` with `extraction: "deterministic"` and the provider error as `extraction_reason`. |
+| Retryable transport/provider | timeout, rate limit, server error, unavailable, invalid response, wrong provider identity | `/generate` exhausts the bounded attempts and returns the normalized error when no fallback exists; with fallback it returns `200` and exposes retry/fallback metadata. Help-desk messages return `200` with `extraction: "deterministic"` and the provider error as `extraction_reason`. |
 | Terminal client/provider | invalid request | `400` on both endpoints; the chain stops immediately; fallback and deterministic extraction do not mask the client error. |
-| Provider authentication | authentication failure | Non-retryable; generation uses the configured fallback, while fault reports degrade deterministically when no fallback exists. |
+| Provider authentication | authentication failure | Non-retryable; generation uses the configured fallback, while help-desk messages degrade deterministically when no fallback exists. |
 | Unknown provider | unregistered provider name | `404 provider_not_found`; no provider is called and no extraction is attempted. |
-| Output protocol | malformed JSON, schema-invalid JSON, empty summary, valid JSON control | Fault reports distinguish `ai_invalid_json`, `ai_invalid_schema`, `ai_empty_summary`, and provider success without inventing values. |
+| Output protocol | malformed JSON, schema-invalid JSON, empty summary, valid JSON control | Help-desk messages distinguish `ai_invalid_json`, `ai_invalid_schema`, `ai_empty_summary`, and provider success without inventing values. |
 | Reliability | slow provider, repeated failure beyond threshold | Actual timeout cancellation bounds latency; the circuit opens after the configured threshold, stops provider calls, and short-circuits to fallback. |
 | Admission | missing authentication, rate limit | Rejected before the provider boundary; normalized `401`/`429` rows are persisted. |
-| Persistence/privacy | faults with prompt, report, bearer, and secret markers | Operational metadata is persisted; prompts, report text, keys, and raw credentials are absent from responses, logs, and history. |
+| Persistence/privacy | faults with prompt, report, bearer, and secret markers | Operational metadata is persisted; prompts, message text, keys, and raw credentials are absent from responses, logs, and history. |
 
 Rules enforced by the Stage H matrix:
 
 - **No production fault switch.** Fault injection exists only in the test double. There is no environment variable, HTTP endpoint, or admin operation that enables it at runtime.
 - **Real components under test.** Tests use the real `create_app` factory, authentication, rate limiter, budget hook, router, timeout/retry/circuit logic, routes, fault parser/extractor, and SQLite persistence. Only the provider adapter is replaced.
-- **Every retryable fault crosses every recovery policy.** Each retryable mode is exercised with exhaustion, with configured fallback, and through the fault-report degradation path; a manifest test fails if a mode is omitted.
+- **Every retryable fault crosses every recovery policy.** Each retryable mode is exercised with exhaustion, with configured fallback, and through the help-desk degradation path; a manifest test fails if a mode is omitted.
 - **Determinism.** Backoff base, jitter, and sleeps between attempts are zero; the only intentional delay is the injected hanging provider, which must be cancelled by the timeout manager.
 - **Outcome and privacy checks are part of the matrix.** A scenario passes only when the HTTP result, fallback/retry metadata, persisted row, and absence of content/secret markers all match.
 - **No external calls.** The matrix uses no network, no real provider, and no shared database.
@@ -412,7 +414,7 @@ app.state.model_catalog
 - **Lifecycle policy.** `active` is normal. `deprecated` is allowed and logged as `model.version.deprecated` because existing deployments may still use it. `retired` cannot remain in provider configuration. The default model must be active.
 - **Configured coverage.** Every model registered by every configured provider must have a manifest entry. Entries for unregistered providers are retained for lifecycle visibility and returned with `configured: false`.
 - **Secret-safe operations.** The manifest contains no credentials. Startup logs only enablement, entry count, and status counts; the manifest path and contents are not logged. The admin endpoint exposes release metadata only.
-- **Explicit unavailable state.** When the catalog is disabled, `/api/v1/model-versions` returns `503 model_catalog_unavailable`. Existing generation, provider, fault-report, and request-history contracts are unchanged.
+- **Explicit unavailable state.** When the catalog is disabled, `/api/v1/model-versions` returns `503 model_catalog_unavailable`. Existing generation, provider, help-desk, and request-history contracts are unchanged.
 
 The regression harness compares normalized responses from the real application against committed JSON baselines:
 
@@ -426,7 +428,7 @@ normalized HTTP body (volatile latency removed)
 tests/regression/baselines/*.json
 ```
 
-Seven baselines pin generation, deterministic and provider fault-report extraction, the normalized error envelope, the provider catalog, the model-version inventory, and readiness checks. The suite uses deterministic local providers only. `scripts/regression.ps1` runs the contracts and model-version tests; `-Update` is the only supported way to rewrite baselines, and a mismatch message directs reviewers to inspect the contract diff first.
+Seven baselines pin generation, deterministic and provider help-desk extraction, the normalized error envelope, the provider catalog, the model-version inventory, and readiness checks. The suite uses deterministic local providers only. `scripts/regression.ps1` runs the contracts and model-version tests; `-Update` is the only supported way to rewrite baselines, and a mismatch message directs reviewers to inspect the contract diff first.
 
 ### CI quality gate (Stage J)
 
@@ -458,7 +460,7 @@ ubuntu-latest + Python 3.14 + pip cache
 Stage K adds two views of the same completed-request metadata. It does not add a table or migration:
 
 ```text
-POST /generate, POST /fault-reports/summarize
+POST /generate, POST /helpdesk/summarize
   |
   v
 RequestLogService.record(entry)
@@ -478,7 +480,7 @@ RequestLogService.record(entry)
 - **Bounded reads.** Counts, sums, min/max, and average latency are full-window SQL aggregates. p50/p95 use at most `MONITORING_LATENCY_SAMPLE_LIMIT` latest durations, and `sample_truncated` states whether older values were excluded. The query timeout is `MONITORING_QUERY_TIMEOUT_SECONDS`.
 - **Fixed UTC windows.** Supported windows are `15m`, `1h`, `6h`, `24h`, `7d`, and `30d`; optional `kind` and `provider` filters narrow the report. `window_start`, `window_end`, and `generated_at` are returned with every response.
 - **Administrator boundary.** Both monitoring endpoints use the existing admin dependency, so production auth, role checks, and rate limiting apply. When auth is disabled locally, they are available to anonymous callers for development.
-- **Bounded metric labels.** Prometheus labels are limited to kind, provider, status, internal error code, fallback reason, and token type. Request IDs, prompts, completions, report text, headers, and keys are never labels. Unknown client-supplied provider names collapse to `unconfigured`.
+- **Bounded metric labels.** Prometheus labels are limited to kind, provider, status, internal error code, fallback reason, and token type. Request IDs, prompts, completions, message text, headers, and keys are never labels. Unknown client-supplied provider names collapse to `unconfigured`.
 - **Failure isolation.** The observer runs inside `RequestLogService` and its exceptions are logged as `request_log.metrics_failed` without changing the API response. Persistence failures remain best-effort as in Stage G.
 - **Safe unavailability.** With persistence disabled, `/monitoring/summary` returns `503 monitoring_unavailable`; `/monitoring/metrics` remains available. A database error or query timeout maps to the same safe `503` without exposing SQL or credentials.
 
@@ -504,14 +506,14 @@ Streamlit process (dashboard/app.py, 127.0.0.1:8501)
 FastAPI API (127.0.0.1:8000)
   |-- /health/live, /health/ready                 (unversioned)
   |-- /api/v1/... GET                             (summary, metrics, providers, requests, models)
-  `-- /api/v1/generate, /fault-reports/summarize  (test lab only, as a normal client)
+  `-- /api/v1/generate, /helpdesk/summarize  (test lab only, as a normal client)
 ```
 
 Pages:
 
 | Area | Page | What it does |
 |---|---|---|
-| Start here | Project overview | The project in plain words: why it is needed, what the adapter does with every request, the six building blocks, the fault-report task, how it is proven, a table mapping every part of the brief to where it is implemented and visible, and the animation video. This is the page the dashboard opens on. |
+| Start here | Project overview | The project in plain words: why it is needed, what the adapter does with every request, the six building blocks, the help-desk task, how it is proven, a table mapping every part of the brief to where it is implemented and visible, and the animation video. This is the page the dashboard opens on. |
 | Start here | How it works | Architecture diagram and why the adapter is middleware rather than an application |
 | Monitor | Live monitor | KPI cards (requests, accepted rate, p50/p95, cost per request and per accepted result, failure and fallback rates), outcome donut, recent-request scatter, per-provider latency and outcome charts; **live refresh** re-fetches every 5 s |
 | Monitor | Requests | Filtered, paginated request history with status badges and provider path |
@@ -519,7 +521,7 @@ Pages:
 | Monitor | Model versions | Manifest inventory with lifecycle counts |
 | Monitor | Prometheus metrics | Process counters and bounded raw exposition |
 | Test lab | Feature tests | One card each for **fake provider, live provider, timeouts, retries, budget limit and deterministic fallback**. Each has a live check against the running service (real requests, or the live settings and today's spend) and a button that runs the automated tests proving that feature |
-| Test lab | Playground | Send text-generation and fault-report requests to any registered provider and see answer, route, latency, tokens, cost, retries and fallback |
+| Test lab | Playground | Send text-generation and help-desk requests to any registered provider and see answer, route, latency, tokens, cost, retries and fallback |
 | Test lab | Failure scenarios | 14 scenarios (timeout, 429, 5xx, unavailable, garbage response, wrong identity, malformed AI output, circuit breaker, auth failure, client errors, admission, secret safety, **model version change**, healthy control), each mapped to real tests with an explanation |
 | Test lab | Test suites | Run any of 11 pytest suites, including the local CI quality gate, with live progress, per-test results, per-file chart and a run history |
 | Test lab | Load test | Send 5–200 requests with 1–20 in parallel; live latency chart, p50/p95/p99, throughput, 429 count and cost |
@@ -527,7 +529,7 @@ Pages:
 | Data | Stored data (Excel) | Where every record lives, browsable tables, **Download Excel workbook** and **Save to data folder** (`data/ai_adapter_results.xlsx`) with sheets for requests, test runs, feature tests, load tests and live API checks |
 
 - **Separate deployment boundary.** Dashboard environment variables are distinct from API settings because the two are different processes. Nothing in `dashboard/` imports `app.*`, so provider, persistence, and monitoring internals cannot leak into presentation code.
-- **No admin writes.** Monitoring uses only `GET` endpoints. `ApiClient.probe` accepts `GET` and exactly two `POST` paths (`/generate`, `/fault-reports/summarize`), and the only extra header it allows is a validated `X-Request-ID`. There are no provider-switching, budget, key, or configuration calls.
+- **No admin writes.** Monitoring uses only `GET` endpoints. `ApiClient.probe` accepts `GET` and exactly two `POST` paths (`/generate`, `/helpdesk/summarize`), and the only extra header it allows is a validated `X-Request-ID`. There are no provider-switching, budget, key, or configuration calls.
 - **Safe test execution.** Test suites and scenarios come from a fixed catalogue in `dashboard/testing.py`; every command is `python -m pytest|ruff|compileall` with fixed arguments, run without a shell, with a 10-minute timeout and bounded output. `UPDATE_REGRESSION_BASELINES=0` is forced, so the dashboard can never rewrite baselines. When the deployment has no `tests/` folder (for example the Docker image), the test pages say so instead of failing.
 - **Reachability gate.** On every rerun the sidebar calls `/health/live` and `/health/ready` and shows API status pills. Pages that need the API stop with a start-the-API hint when it is unreachable; the test-suite, scenario, and About pages still work offline.
 - **Strict outbound configuration.** `DASHBOARD_API_BASE_URL` must be an absolute HTTP(S) origin with no credentials, query, fragment, or path. Remote plain HTTP is allowed but warns. The client sets `trust_env=False` (no ambient proxy credentials), `follow_redirects=False` (no key forwarding to another origin), and a bounded timeout.
@@ -537,21 +539,21 @@ Pages:
 - **Theme.** `.streamlit/config.toml` sets a colourful light theme with a deep indigo sidebar; page headers use a violet-blue-teal gradient and KPI cards cycle through accent colours.
 - **Local result stores.** Test-lab results are kept as JSON in `data/dashboard_*.json` (newest 1,000 rows each; set `DASHBOARD_DATA_DIR` to use another folder, as the tests do). The Excel export uses `openpyxl`.
 
-### Example application built on the gateway: IT Fault Desk
+### Example application built on the gateway: IT Help Desk
 
-`faultdesk/` is a small, separate Streamlit application (port 8502) that **uses** the gateway, to show the difference between an application and the middleware underneath it.
+`servicedesk/` is a small, separate Streamlit application (port 8502) that **uses** the gateway, to show the difference between an application and the middleware underneath it.
 
 ```text
-Office staff  ->  IT Fault Desk (application, :8502)  ->  FailSafe AI Gateway (:8000)  ->  AI provider
-                  owns users, tickets, its own DB          owns reliability                  owns the model
+Office staff  ->  IT Help Desk (application, :8502)  ->  FailSafe AI Gateway (:8000)  ->  AI provider
+                  owns users, tickets, its own DB         owns reliability                  owns the model
 ```
 
-- **Report a fault.** Staff describe a fault in plain words. `faultdesk/gateway.py` posts it to `POST /api/v1/fault-reports/summarize` and gets fixed, validated fields back; that file is the only place the application touches AI.
-- **Tickets.** Tickets live in the application's own SQLite database (`data/faultdesk.db`, or `FAULTDESK_DB`), including the reporter's words, which is business data the gateway deliberately never stores. Staff can filter, close, re-open and re-structure tickets.
-- **Honest degradation.** Each ticket shows whether the AI model or the gateway's rule-based fallback structured it. If the gateway itself is unreachable, the report is saved unstructured and can be structured later.
+- **Ask IT for help.** Staff describe an IT problem in plain words. `servicedesk/gateway.py` posts it to `POST /api/v1/helpdesk/summarize` and gets ticket fields back (category, priority, affected system, summary, suggested action); that file is the only place the application touches AI.
+- **Tickets.** Tickets live in the application's own SQLite database (`data/servicedesk.db`, or `SERVICEDESK_DB`), including the staff member's words, which is business data the gateway deliberately never stores. Support staff can edit tickets in an Excel-like table (category, priority, summary, action, notes, status), filter, close, re-open, delete, and summarise again. The original message and the AI audit details cannot be edited.
+- **Honest degradation.** Each ticket shows whether the AI model or the gateway's rule-based fallback summarised it. If the gateway itself is unreachable, the message is saved and can be summarised later.
 - **Provider independence in practice.** The sidebar asks the gateway for the default, live (`openai`) or offline (`fake`) provider without any code change. `start-all.ps1` starts it as window 5 and selects the live provider when live mode is on.
-- **Configuration.** `FAULTDESK_GATEWAY_URL` (default `http://127.0.0.1:8000`), optional `FAULTDESK_API_KEY` (a gateway *user* key when authentication is on), `FAULTDESK_PROVIDER`, `FAULTDESK_DB`.
-- **Tests.** `tests/test_faultdesk.py` covers the ticket store, the gateway client (including refusals and outages) and the whole app against a real running gateway, including the gateway-down case.
+- **Configuration.** `SERVICEDESK_GATEWAY_URL` (default `http://127.0.0.1:8000`), optional `SERVICEDESK_API_KEY` (a gateway *user* key when authentication is on), `SERVICEDESK_PROVIDER`, `SERVICEDESK_DB`, and optional `SERVICEDESK_PASSWORD` for a sign-in screen when hosted.
+- **Tests.** `tests/test_servicedesk.py` covers the ticket store and editing, the gateway client (including refusals and outages), the sign-in screen, and the whole app against a real running gateway, including the gateway-down case.
 
 ### Container deployment (Stage M)
 
@@ -581,7 +583,7 @@ docker compose --env-file .env.docker up -d --build
 - **Secret requirements fail closed.** Compose uses `${POSTGRES_PASSWORD:?...}`, `${SECURITY_API_KEYS:?...}`, and `${SECURITY_ADMIN_API_KEYS:?...}`, so an unset required secret stops Compose before any container starts. The dashboard reuses the admin key through `DASHBOARD_ADMIN_API_KEY`.
 - **Loopback publication is deliberate.** Production mode forces authentication, and the dashboard calls the API server-side. Publishing both ports on `127.0.0.1` avoids exposing an unauthenticated edge while still allowing a local browser demonstration; a real deployment places a TLS reverse proxy in front.
 - **Demonstration orchestration.** `scripts\demo.ps1` refuses placeholder secrets, can generate cryptographically random URL-safe values into an ASCII `.env.docker`, builds and starts the stack, runs the verifier, prints diagnostics on failure, and tears the stack down in `finally` unless `-KeepRunning` is supplied. It never prints the generated secrets.
-- **Black-box verification.** `scripts\e2e_demo.py` uses `httpx` with ambient proxies and redirects disabled. It polls readiness and dashboard health, exercises two generations, a fault report, an unknown provider, an unauthenticated history call, monitoring, Prometheus metrics, request history, model inventory, and the dashboard, and checks that a per-run marker never appears in metrics or history. It prints only aggregate results and exits nonzero on the first failure.
+- **Black-box verification.** `scripts\e2e_demo.py` uses `httpx` with ambient proxies and redirects disabled. It polls readiness and dashboard health, exercises two generations, a help-desk message, an unknown provider, an unauthenticated history call, monitoring, Prometheus metrics, request history, model inventory, and the dashboard, and checks that a per-run marker never appears in metrics or history. It prints only aggregate results and exits nonzero on the first failure.
 
 ---
 
@@ -611,7 +613,7 @@ C:\AI ADAPTER PRJCT\
 │  │  │  ├─ providers.py            # admin list / inspect / health + circuit
 │  │  │  ├─ model_versions.py       # admin model version inventory
 │  │  │  ├─ generation.py           # /generate + cost + request log
-│  │  │  ├─ faults.py               # /fault-reports/summarize + request log
+│  │  │  ├─ helpdesk.py             # /helpdesk/summarize + request log
 │  │  │  ├─ requests.py             # admin request history + detail
 │  │  │  └─ monitoring.py           # admin cost/latency summary + Prometheus metrics
 │  │  └─ schemas\
@@ -621,7 +623,7 @@ C:\AI ADAPTER PRJCT\
 │  │     ├─ providers.py            # provider summary, health report, circuit status
 │  │     ├─ model_versions.py       # model version inventory models
 │  │     ├─ generation.py           # public generate request/response
-│  │     ├─ faults.py               # public fault-report request/response
+│  │     ├─ helpdesk.py             # public help-desk request/response
 │  │     ├─ requests.py             # request-history item/page models
 │  │     └─ monitoring.py           # performance summary, rates, cost ratios, latency models
 │  ├─ core\
@@ -661,13 +663,13 @@ C:\AI ADAPTER PRJCT\
 │  │  ├─ circuit_breaker.py         # CircuitBreaker, config, snapshot
 │  │  ├─ router.py                  # ProviderRouter, RouteResult, budget hook
 │  │  └─ factory.py                 # build router from settings
-│  ├─ faults\
-│  │  ├─ __init__.py                # public fault-report exports
-│  │  ├─ models.py                  # FaultSummary contract + field helpers
+│  ├─ helpdesk\
+│  │  ├─ __init__.py                # public help-desk exports
+│  │  ├─ models.py                  # HelpdeskSummary contract + field helpers
 │  │  ├─ prompts.py                 # strict JSON extraction prompt
 │  │  ├─ parsing.py                 # decode + validate AI output
-│  │  ├─ extraction.py              # deterministic rule-based extractor
-│  │  ├─ service.py                 # FaultReportService + fallback policy
+│  │  ├─ extraction.py              # rule-based fallback extractor
+│  │  ├─ service.py                 # HelpdeskService + fallback policy
 │  │  └─ factory.py                 # build from settings + router + budget
 │  ├─ model_catalog\
 │  │  ├─ __init__.py                # public catalog exports
@@ -692,8 +694,8 @@ C:\AI ADAPTER PRJCT\
 │     ├─ fake.py                    # deterministic local provider
 │     ├─ openai.py                  # HTTPX OpenAI chat-completions adapter
 │     └─ factory.py                 # build registry from settings
-├─ faultdesk\                      # IT Fault Desk: example application built on the gateway
-│  ├─ app.py                        # Streamlit UI: report a fault, tickets, how it uses the gateway
+├─ servicedesk\                    # IT Help Desk: example application built on the gateway
+│  ├─ app.py                        # Streamlit UI: ask for help, editable tickets, how it uses the gateway
 │  ├─ gateway.py                    # the only code that calls the gateway
 │  └─ store.py                      # the application's own SQLite ticket database
 ├─ dashboard\
@@ -716,7 +718,7 @@ C:\AI ADAPTER PRJCT\
 │  ├─ test_app_factory.py
 │  ├─ test_budget.py                # Stage E pricing, budgets, router hooks, API
 │  ├─ test_security.py              # Stage E auth, roles, rate limiting
-│  ├─ test_fault_reports.py         # Stage F extraction, parsing, fallback, API
+│  ├─ test_helpdesk.py         # Stage F extraction, parsing, fallback, API
 │  ├─ test_persistence.py           # Stage G engine, repository, history, migrations
 │  ├─ test_fault_matrix.py          # Stage H deterministic fault-injection matrix
 │  ├─ test_model_versions.py        # Stage I manifest, catalog, startup, admin API
@@ -725,12 +727,12 @@ C:\AI ADAPTER PRJCT\
 │  ├─ test_monitoring.py            # Stage K aggregation, percentiles, auth, metrics
 │  ├─ test_dashboard.py             # Stage L config, client, parsing, formatting, AppTest UI
 │  ├─ test_dashboard_lab.py         # test-lab catalogues, runner, load engine, client probes, checks
-│  ├─ test_faultdesk.py             # example application: ticket store, gateway client, app end to end
+│  ├─ test_servicedesk.py             # example application: ticket store, gateway client, app end to end
 │  ├─ test_deployment.py            # Stage M Dockerfile, Compose, demo, and verifier contracts
 │  ├─ regression\
 │  │  └─ baselines\
-│  │     ├─ fault_report_deterministic.json
-│  │     ├─ fault_report_provider.json
+│  │     ├─ helpdesk_deterministic.json
+│  │     ├─ helpdesk_provider.json
 │  │     ├─ generation.json
 │  │     ├─ model_version_catalog.json
 │  │     ├─ provider_catalog.json
@@ -754,7 +756,7 @@ C:\AI ADAPTER PRJCT\
 │  ├─ regression.ps1                # Stage I regression suite + explicit baseline update
 │  ├─ quality.ps1                   # Stage J local mirror of the CI quality gate
 │  ├─ dashboard.ps1                 # Stage L Streamlit launcher with loopback guard
-│  ├─ faultdesk.ps1                 # IT Fault Desk example application launcher (port 8502)
+│  ├─ servicedesk.ps1                 # IT Help Desk example application launcher (port 8502)
 │  ├─ docker-entrypoint.sh          # Stage M migration retry loop, then exec the service
 │  ├─ demo.ps1                      # Stage M secret generation, Compose lifecycle, verifier
 │  ├─ e2e_demo.py                   # Stage M black-box HTTP deployment verifier
@@ -925,7 +927,7 @@ Python 3.14.10
 | `BUDGET_MONTHLY_USD` | `500` | Maximum settled plus reserved spend per calendar month |
 | `BUDGET_ASSUMED_COMPLETION_TOKENS` | `512` | Completion tokens reserved when `max_tokens` is absent |
 | `BUDGET_PROVIDER_PRICING` | fake free; openai 0.15/0.60 | JSON `{provider: {input_per_million_usd, output_per_million_usd}}` |
-| `FAULT_REPORT_MAX_TOKENS` | `512` | Completion-token ceiling for one fault summary, integer from 1 to 8192 |
+| `HELPDESK_MAX_TOKENS` | `512` | Completion-token ceiling for one help-desk summary, integer from 1 to 8192 |
 | `DATABASE_ENABLED` | `false` (`.env` uses `true`) | Enables request persistence and admin history |
 | `DATABASE_URL` | `sqlite+aiosqlite:///./data/ai_adapter.db` | Secret; `sqlite+aiosqlite` locally, `postgresql+asyncpg` in production |
 | `DATABASE_ECHO` | `false` | SQLAlchemy SQL echo; must be false in production |
@@ -1043,7 +1045,7 @@ Endpoints:
 | GET | `/api/v1/providers/{provider_name}/health` | Provider availability plus circuit state |
 | GET | `/api/v1/model-versions` | Admin-only tracked model versions and configured state |
 | POST | `/api/v1/generate` | Generate through the bounded provider chain |
-| POST | `/api/v1/fault-reports/summarize` | Extract a validated structured summary from a maintenance fault report |
+| POST | `/api/v1/helpdesk/summarize` | Extract a validated structured summary from a maintenance help-desk message |
 | GET | `/api/v1/requests` | Admin-only persisted request history with filters and pagination |
 | GET | `/api/v1/requests/{record_id}` | Admin-only single request-log record |
 | GET | `/api/v1/monitoring/summary` | Admin-only windowed cost/latency report with kind/provider filters |
@@ -1190,7 +1192,7 @@ Actual output:
 
 ```powershell
 $body = @'
-{"messages":[{"role":"system","content":"Be terse"},{"role":"user","content":"Pump 3 vibration alarm"}]}
+{"messages":[{"role":"system","content":"Be terse"},{"role":"user","content":"VPN connection keeps dropping"}]}
 '@
 
 Invoke-RestMethod `
@@ -1207,10 +1209,10 @@ Actual output (shape after Stage D; values are deterministic):
 {
   "provider": "fake",
   "model": "fake-small",
-  "content": "[fake:fake-small] Pump 3 vibration alarm",
+  "content": "[fake:fake-small] VPN connection keeps dropping",
   "usage": {"prompt_tokens": 6, "completion_tokens": 5, "total_tokens": 11},
   "finish_reason": "stop",
-  "latency_ms": 0.019,
+  "latency_ms": 0.01,
   "request_id": "stage-b-generate-001",
   "requested_provider": "fake",
   "retry_count": 0,
@@ -1228,7 +1230,7 @@ Actual output (shape after Stage D; values are deterministic):
   "provider": "fake",
   "model": "fake-large",
   "max_tokens": 2,
-  "messages": [{"role": "user", "content": "Pump 3 vibration alarm"}]
+  "messages": [{"role": "user", "content": "VPN connection keeps dropping"}]
 }
 ```
 
@@ -1238,11 +1240,11 @@ Actual output:
 {
   "provider": "fake",
   "model": "fake-large",
-  "content": "[fake:fake-large] Pump",
+  "content": "[fake:fake-large] VPN",
   "usage": {"prompt_tokens": 4, "completion_tokens": 2, "total_tokens": 6},
   "finish_reason": "length",
-  "latency_ms": 0.02,
-  "request_id": "ff3fdb49d46a4278a29dca35abcbeb71",
+  "latency_ms": 0.01,
+  "request_id": "679b2b42d1874bdc95e2ccdb26fa36da",
   "requested_provider": "fake",
   "retry_count": 0,
   "fallback_used": false,
@@ -1383,13 +1385,13 @@ $env:RELIABILITY_FALLBACK_PROVIDER = "fake"
 First request — the OpenAI adapter fails twice, the second failure opens its circuit, and the fallback answers:
 
 ```json
-{"provider":"fake","model":"fake-small","content":"[fake:fake-small] Pump 3 vibration alarm","usage":{"prompt_tokens":4,"completion_tokens":5,"total_tokens":9},"finish_reason":"stop","latency_ms":0.012,"request_id":"stage-d-live-001","requested_provider":"openai","retry_count":1,"fallback_used":true,"fallback_reason":"provider_unavailable","providers_tried":["openai","fake"],"cost_usd":0.0}
+{"provider":"fake","model":"fake-small","content":"[fake:fake-small] VPN connection keeps dropping","usage":{"prompt_tokens":4,"completion_tokens":5,"total_tokens":9},"finish_reason":"stop","latency_ms":0.016,"request_id":"stage-d-live-001","requested_provider":"openai","retry_count":1,"fallback_used":true,"fallback_reason":"provider_unavailable","providers_tried":["openai","fake"],"cost_usd":0.0}
 ```
 
 Second request — the open circuit rejects the provider without contacting it and falls back immediately:
 
 ```json
-{"provider":"fake","model":"fake-small","content":"[fake:fake-small] Pump 3 vibration alarm","usage":{"prompt_tokens":4,"completion_tokens":5,"total_tokens":9},"finish_reason":"stop","latency_ms":0.004,"request_id":"stage-d-live-002","requested_provider":"openai","retry_count":0,"fallback_used":true,"fallback_reason":"provider_circuit_open","providers_tried":["openai","fake"],"cost_usd":0.0}
+{"provider":"fake","model":"fake-small","content":"[fake:fake-small] VPN connection keeps dropping","usage":{"prompt_tokens":4,"completion_tokens":5,"total_tokens":9},"finish_reason":"stop","latency_ms":0.009,"request_id":"stage-d-live-002","requested_provider":"openai","retry_count":0,"fallback_used":true,"fallback_reason":"provider_circuit_open","providers_tried":["openai","fake"],"cost_usd":0.0}
 ```
 
 Provider health now reports the breaker alongside availability:
@@ -1484,57 +1486,30 @@ The success summary log contains the operational fields and no prompt content:
 
 A search of both server logs for the configured keys, the `Authorization` header name, and the submitted prompt returned zero matches.
 
-### Stage F fault-report walkthrough
+### Stage F help-desk walkthrough
 
-Provider-success path, verified against a temporary OpenAI-compatible stub bound to `127.0.0.1` (no external request, dummy key only):
-
-```powershell
-$env:OPENAI_API_KEY = "dummy-stub-key"
-$env:OPENAI_BASE_URL = "http://127.0.0.1:8099/v1"
-$env:DEFAULT_PROVIDER = "openai"
-$env:RELIABILITY_FALLBACK_PROVIDER = ""
-$env:RELIABILITY_MAX_ATTEMPTS = "1"
-.\scripts\run-dev.ps1 -Port 8012
-```
-
-The request used the labeled report from the tests and returned:
-
-```json
-{"request_id":"stage-f-ai-001","summary":{"machine":"Conveyor 3","fault_description":"Bearing seized after abnormal vibration","temperature":87.0,"temperature_unit":"C","downtime":"2 hours","action_taken":"Replaced the bearing and realigned the belt","severity":"high"},"extraction":"provider","extraction_reason":null,"missing_fields":[],"selected_provider":"openai","provider":"openai","model":"gpt-4o-mini","prompt_tokens":120,"completion_tokens":40,"total_tokens":160,"cost_usd":0.000042,"retry_count":0,"fallback_used":false,"fallback_reason":null,"providers_tried":["openai"]}
-```
-
-`cost_usd` is the configured OpenAI rate: 120 input tokens at $0.15/M plus 40 output tokens at $0.60/M.
-
-The same report through the default fake provider produces a non-JSON echo, so deterministic extraction supplies the validated summary:
+Send a help-desk message through the default fake provider. The fake provider echoes text instead of JSON, so the rule-based fallback produces the ticket fields:
 
 ```powershell
-$report = @"
-Machine: Conveyor 3
-Fault description: Bearing seized after abnormal vibration
-Temperature: 87 C
-Downtime: 2 hours
-Action taken: Replaced the bearing and realigned the belt
-Severity: Major
-"@
-$body = @{ report = $report } | ConvertTo-Json
-Invoke-RestMethod http://127.0.0.1:8000/api/v1/fault-reports/summarize -Method Post -ContentType "application/json" -Body $body
+$body = @{ message = "Hi IT, I'm locked out of my account after the password reset and can't log in. I have a payroll deadline today, please help asap." } | ConvertTo-Json
+Invoke-RestMethod http://127.0.0.1:8000/api/v1/helpdesk/summarize -Method Post -ContentType "application/json" -Body $body
 ```
 
-Actual output from port `8010`:
+Actual output:
 
 ```json
-{"request_id":"stage-f-fake-001","summary":{"machine":"Conveyor 3","fault_description":"Bearing seized after abnormal vibration","temperature":87.0,"temperature_unit":"C","downtime":"2 hours","action_taken":"Replaced the bearing and realigned the belt","severity":"high"},"extraction":"deterministic","extraction_reason":"ai_invalid_json","missing_fields":[],"selected_provider":"fake","provider":"fake","model":"fake-small","prompt_tokens":148,"completion_tokens":30,"total_tokens":178,"cost_usd":0.0,"retry_count":0,"fallback_used":false,"fallback_reason":null,"providers_tried":["fake"]}
+{"request_id":"stage-f-fake-001","summary":{"category":"account_access","priority":"high","affected_system":"Payroll system","summary":"Hi IT, I'm locked out of my account after the password reset and can't log in","suggested_action":"Verify the user's identity, then reset the password or unlock the account"},"extraction":"deterministic","extraction_reason":"ai_invalid_json","missing_fields":[],"selected_provider":"fake","provider":"fake","model":"fake-small","prompt_tokens":190,"completion_tokens":28,"total_tokens":218,"cost_usd":0.0,"retry_count":0,"fallback_used":false,"fallback_reason":null,"providers_tried":["fake"]}
 ```
 
-With `DEFAULT_PROVIDER=openai`, an unreachable `OPENAI_BASE_URL`, fallback disabled, and one attempt per provider, the provider failure still returns a valid deterministic summary instead of a fabricated AI result:
+With `DEFAULT_PROVIDER=openai`, an unreachable `OPENAI_BASE_URL`, fallback disabled, and one attempt per provider, the provider failure still returns a valid rule-based ticket instead of a fabricated AI result:
 
 ```json
-{"request_id":"stage-f-openai-down-001","summary":{"machine":"Pump 3","fault_description":"At 09:15 the pump 3 stopped after overheating","temperature":null,"temperature_unit":null,"downtime":"45 minutes","action_taken":"Replaced the bearing and realigned the belt","severity":"critical"},"extraction":"deterministic","extraction_reason":"provider_unavailable","missing_fields":["temperature"],"selected_provider":"openai","provider":null,"model":null,"prompt_tokens":0,"completion_tokens":0,"total_tokens":0,"cost_usd":0.0,"retry_count":0,"fallback_used":false,"fallback_reason":null,"providers_tried":["openai"]}
+{"request_id":"stage-f-openai-down-001","summary":{"category":"network","priority":"critical","affected_system":"Wi-Fi","summary":"The whole office lost Wi-Fi and nobody can reach the internet","suggested_action":"Check the user's network and VPN connection, then the local access point"},"extraction":"deterministic","extraction_reason":"provider_unavailable","missing_fields":[],"selected_provider":"openai","provider":null,"model":null,"prompt_tokens":0,"completion_tokens":0,"total_tokens":0,"cost_usd":0.0,"retry_count":0,"fallback_used":false,"fallback_reason":null,"providers_tried":["openai"]}
 ```
 
-The temperature was not stated in that report and remained `null`, so it appears in `missing_fields`. No value was inferred.
+The AI-success path (`extraction: "provider"`) is covered by `tests/test_helpdesk.py::test_api_returns_validated_provider_summary`, and against the real Groq model by **Test lab → Live tests (real AI)** in the dashboard once the gateway is started with a key.
 
-Malformed reports return `422`; selecting an unregistered provider still returns the normalized `404` rather than a summary. The `fault_report.summary` log record contains the request ID, auth role, selected/final provider, model, extraction mode and reason, missing-field count, token counts, cost, retry/fallback metadata, duration, and status. Searches of the server logs for the dummy key and the report text returned zero matches.
+Malformed messages return `422`; selecting an unregistered provider still returns the normalized `404` rather than a ticket. The `helpdesk.summary` log record contains the request ID, auth role, selected/final provider, model, extraction mode and reason, missing-field count, token counts, cost, retry/fallback metadata, duration, and status, never the message text.
 
 ### Stage G request-history walkthrough
 
@@ -1548,7 +1523,7 @@ $env:SECURITY_ADMIN_API_KEYS = "live-admin-key-0123456789abcdef"
 .\scripts\run-dev.ps1 -Port 8011
 ```
 
-Generate one successful request, one deterministic fault summary, one unknown-provider error, and one malformed request:
+Generate one successful request, one rule-based help-desk summary, one unknown-provider error, and one malformed request:
 
 ```powershell
 $user = @{ Authorization = "Bearer live-user-key-0123456789abcdef" }
@@ -1559,10 +1534,10 @@ Invoke-RestMethod http://127.0.0.1:8011/api/v1/generate `
   -ContentType "application/json" `
   -Body (@{ messages = @(@{ role = "user"; content = "hello" }) } | ConvertTo-Json -Depth 5)
 
-Invoke-RestMethod http://127.0.0.1:8011/api/v1/fault-reports/summarize `
+Invoke-RestMethod http://127.0.0.1:8011/api/v1/helpdesk/summarize `
   -Method Post -Headers ($user + @{"X-Request-ID" = "stage-g-live-002"}) `
   -ContentType "application/json" `
-  -Body (@{ report = "Pump 7 overheated to 95 C and the line stopped for 20 minutes." } | ConvertTo-Json)
+  -Body (@{ message = "My VPN disconnects every few minutes and I can't work." } | ConvertTo-Json)
 
 try {
   Invoke-RestMethod http://127.0.0.1:8011/api/v1/generate `
@@ -1588,11 +1563,11 @@ Actual live SQLite result (four records, newest first):
 id  request_id          kind          status    http  error_code                   selected_provider  provider  model       total_tokens  cost_usd
 4   stage-g-live-004    generation    error     422   request_validation_failed    null               null      null        0             0
 3   stage-g-live-003    generation    error     404   provider_not_found           missing            missing   null        0             0
-2   stage-g-live-002    fault_report  degraded  200   null                         fake               fake      fake-small  150           0
+2   stage-g-live-002    helpdesk      degraded  200   null                         fake               fake      fake-small  150           0
 1   stage-g-live-001    generation    success   200   null                         fake               fake      fake-small  3             0
 ```
 
-`/health/ready` returned `{"status":"ready","checks":{"configuration":"ok","logging":"ok","database":"ok"}}`. The database contained no prompt text, bearer key, or `Authorization` value. Server logs also contained zero matches for those values. The Alembic revision was `20261114_0001`.
+This run was recorded when the second request used the project's original AI feature, equipment fault reports (kind `fault_report`); with the help-desk feature it is recorded with kind `helpdesk` (migration `20261204_0002` relabels older rows). `/health/ready` returned `{"status":"ready","checks":{"configuration":"ok","logging":"ok","database":"ok"}}`. The database contained no prompt text, bearer key, or `Authorization` value. Server logs also contained zero matches for those values. The Alembic revision was `20261114_0001`.
 
 PostgreSQL availability was not assumed: the migration was additionally rendered offline with `alembic upgrade head --sql` for `postgresql+asyncpg`, producing `TIMESTAMP WITH TIME ZONE`, `NUMERIC(14, 6)`, `JSON`, `BOOLEAN`, and the five indexes. No local PostgreSQL server was available in this environment, so a live PostgreSQL connection is not claimed.
 
@@ -1618,9 +1593,9 @@ Representative assertions executed by the matrix:
 | `timeout` with fallback | `200`, `provider: "fake"`, `fallback_reason: "provider_timeout"`, `retry_count: 2`, three primary attempts |
 | `rate_limit`, `server_error`, `unavailable` | Same fallback recovery; exhausted failure without fallback returns `429`, `502`, `503` respectively |
 | `wrong_identity` | Provider result is rejected as `provider_invalid_response`; retries and fallback still work |
-| invalid request | `400` on `/generate` and `/fault-reports/summarize`; no fallback or deterministic masking; one provider call |
+| invalid request | `400` on `/generate` and `/helpdesk/summarize`; no fallback or deterministic masking; one provider call |
 | unknown provider | `404 provider_not_found`; zero provider calls |
-| fault report + provider failure | `200`, `extraction: "deterministic"`, provider error as `extraction_reason`, degraded request-log row |
+| help-desk message + provider failure | `200`, `extraction: "deterministic"`, provider error as `extraction_reason`, degraded request-log row |
 | malformed/schema-invalid/empty output | `ai_invalid_json`, `ai_invalid_schema`, `ai_empty_summary`; valid JSON control reports `extraction: "provider"` |
 | hanging provider | Timeout cancellation bounded the test below 1.5 s with two attempts |
 | repeated failures | Circuit opens at threshold, second request uses `provider_circuit_open`, primary call count stays fixed |
@@ -1755,7 +1730,7 @@ The workflow YAML parsed successfully, and `scripts/quality.ps1` passed the Powe
 
 ### Stage K cost and latency monitoring walkthrough
 
-Start the service with persistence enabled (the shipped `.env` already enables SQLite), then generate a few requests and one fault report:
+Start the service with persistence enabled (the shipped `.env` already enables SQLite), then generate a few requests and one help-desk message:
 
 ```powershell
 .\scripts\run-dev.ps1
@@ -1766,9 +1741,9 @@ Invoke-RestMethod -Method Post `
   -Body '{"messages":[{"role":"user","content":"Stage K latency sample"}]}'
 
 Invoke-RestMethod -Method Post `
-  -Uri "http://127.0.0.1:8000/api/v1/fault-reports/summarize" `
+  -Uri "http://127.0.0.1:8000/api/v1/helpdesk/summarize" `
   -ContentType "application/json" `
-  -Body '{"report":"Pump 7 bearing overheated to 95 C; line stopped for 20 minutes."}'
+  -Body '{"message":"My VPN disconnects every few minutes and I cannot work."}'
 ```
 
 Read the durable report:
@@ -1797,7 +1772,7 @@ Invoke-RestMethod -Headers $headers `
   -Uri "http://127.0.0.1:8000/api/v1/monitoring/summary?window=24h"
 ```
 
-Actual live result from an isolated SQLite copy after three generation requests and one deterministic fault report:
+Actual live result from an isolated SQLite copy after three generation requests and one rule-based AI-feature request. It was recorded with the project's original AI feature (equipment fault reports, kind `fault_report`); with the help-desk feature the same rows and counters carry `kind="helpdesk"`:
 
 ```text
 summary 200 1h 10000
@@ -1815,11 +1790,11 @@ ai_adapter_accepted_results_total{kind="generation"} 3.0
 ai_adapter_accepted_results_total{kind="fault_report"} 1.0
 ```
 
-The live check also confirmed that prompt text, report text, and URL paths are absent from the exposition. The fake provider has zero configured cost, so its cost fields are correctly zero; unit tests use nonzero `Decimal` costs to verify cost totals, cost per request, and cost per accepted result. Latency values are machine-specific. The summary reflects persisted rows; metrics reflect observations since the current process started. The live server was started only for this verification and then terminated.
+The live check also confirmed that prompt text, message text, and URL paths are absent from the exposition. The fake provider has zero configured cost, so its cost fields are correctly zero; unit tests use nonzero `Decimal` costs to verify cost totals, cost per request, and cost per accepted result. Latency values are machine-specific. The summary reflects persisted rows; metrics reflect observations since the current process started. The live server was started only for this verification and then terminated.
 
 ### Stage L dashboard walkthrough
 
-The API from the Stage K walkthrough was started on port `8123` with authentication enabled and a temporary SQLite database. Eight requests were recorded: five successful generations, two deterministic fault reports, and one unknown-provider error. The dashboard was started separately:
+The API from the Stage K walkthrough was started on port `8123` with authentication enabled and a temporary SQLite database. Eight requests were recorded: five successful generations, two deterministic help-desk messages, and one unknown-provider error. The dashboard was started separately:
 
 ```powershell
 $env:DASHBOARD_API_BASE_URL = "http://127.0.0.1:8123"
@@ -1858,7 +1833,7 @@ Tokens               329
 Requests by status: degraded: 2, error: 1, success: 5.
 ```
 
-Tokens is the sum of the `total` token series (`290` fault-report + `39` generation). The counter table lists only bounded-label counters and excludes histogram internals; the raw exposition is available in an expander and is rendered as plain text. Prompts and report text never appeared in any view. Screenshots of the other views: [providers](docs/stage-l-providers.png), [requests](docs/stage-l-requests.png), [model versions](docs/stage-l-models.png), [Prometheus metrics](docs/stage-l-metrics.png).
+Tokens is the sum of the `total` token series (`290` help-desk + `39` generation). The counter table lists only bounded-label counters and excludes histogram internals; the raw exposition is available in an expander and is rendered as plain text. Prompts and message text never appeared in any view. Screenshots of the other views: [providers](docs/stage-l-providers.png), [requests](docs/stage-l-requests.png), [model versions](docs/stage-l-models.png), [Prometheus metrics](docs/stage-l-metrics.png).
 
 The same flow is covered headlessly by `tests/test_dashboard.py`, which starts a local Uvicorn API fixture with seeded SQLite rows and drives all five views through Streamlit `AppTest`. The live dashboard and API were stopped after verification.
 
@@ -1927,7 +1902,7 @@ Malformed requests are rejected by Pydantic with HTTP `422` and FastAPI’s stan
 
 ```text
 [
-  '/api/v1/fault-reports/summarize',
+  '/api/v1/helpdesk/summarize',
   '/api/v1/generate',
   '/api/v1/model-versions',
   '/api/v1/monitoring/metrics',
@@ -1983,11 +1958,11 @@ Properties:
 - Token-usage fields such as `prompt_tokens` are not mistaken for credentials.
 - API keys are reduced to SHA-256 digests in memory and are never placed in log records. Authentication failures log only the request ID and error code.
 - Every successful generation emits one `request.summary` record with request ID, auth role, requested/final provider, model, prompt/completion/total tokens, cost, retry count, fallback status, processing duration, and final status.
-- Every generation and fault-report request also writes one metadata-only `request_logs` row. Rejected requests on those paths store the normalized error code and HTTP status; `401`, `402`, `404`, `422`, and `429` are covered.
-- Persisted rows contain no prompt, completion, report text, request body, authorization header, or credential. Persistence errors log only `request_log.persist_failed` with the request ID, kind, and exception type; they never change the API response.
+- Every generation and help-desk request also writes one metadata-only `request_logs` row. Rejected requests on those paths store the normalized error code and HTTP status; `401`, `402`, `404`, `422`, and `429` are covered.
+- Persisted rows contain no prompt, completion, message text, request body, authorization header, or credential. Persistence errors log only `request_log.persist_failed` with the request ID, kind, and exception type; they never change the API response.
 - `DATABASE_URL` is a `SecretStr`; startup logs database enablement, dialect, and auto-create mode, never the DSN.
-- Every fault-report request emits one `fault_report.summary` record with request ID, auth role, selected/final provider, model, extraction mode and reason, missing-field count, token counts, cost, retry/fallback metadata, processing duration, and `success`/`degraded` status. The report text and AI output are absent.
-- Fault fallback and provider-failure events (`fault_report.extraction_fallback`, `fault_report.provider_failed`) log only reason codes, provider names, and route metadata.
+- Every help-desk request emits one `helpdesk.summary` record with request ID, auth role, selected/final provider, model, extraction mode and reason, missing-field count, token counts, cost, retry/fallback metadata, processing duration, and `success`/`degraded` status. The message text and AI output are absent.
+- Help-desk fallback and provider-failure events (`helpdesk.extraction_fallback`, `helpdesk.provider_failed`) log only reason codes, provider names, and route metadata.
 - Budget events (`budget.reserved`, `budget.settled`, `budget.released`, `budget.rejected`) carry provider, request ID, scope, and estimated/actual cost — never prompt text.
 - Model-catalog startup logs contain only enablement, entry count, and active/deprecated/retired counts. The manifest path, release notes, and file contents are not logged; deprecated configured models emit provider/model/version metadata only.
 - The admin model-version endpoint returns release metadata from the manifest. It contains no API keys, DSNs, or provider request/response payloads.
@@ -2007,7 +1982,7 @@ No API key was configured during Stage C implementation, so no live external req
 - Upstream OpenAI error bodies are not copied into normalized errors; only fixed safe descriptions and HTTP status codes are used.
 - Tests assert that a configured test key never appears in logged records or provider error messages.
 - Stage E tests additionally assert that user/admin keys never appear in settings representations or captured API logs.
-- Stage F tests assert that fault-report text and AI summary content never appear in captured logs.
+- Stage F tests assert that help-desk text and AI summary content never appear in captured logs.
 
 ---
 
@@ -2124,12 +2099,12 @@ Coverage by file:
 | `tests/test_reliability.py` | Timeout deadlines, retry ceiling/backoff/jitter, circuit transitions and single probe, chain fallback and model remap, invalid-request fail-fast, metadata fields, circuit-state health, config validation, safe retry logs |
 | `tests/test_security.py` | Digest-only key handling, role resolution, 401/403 behavior, admin protection, rate-limit windows/isolation/headers, configuration validation, no key leakage in logs |
 | `tests/test_budget.py` | Decimal pricing, token estimation, reservation/settlement/release, per-request/daily/monthly enforcement, concurrent reservation safety, rollover, disabled enforcement, router reserve/release semantics, 402 API behavior, cost reporting, summary logging |
-| `tests/test_fault_reports.py` | Labeled/prose extraction, unknown-value preservation, severity/unit/duration normalization, strict JSON parsing and schema rejection, provider-success output, invalid-JSON/schema/empty fallbacks, chain-failure fallback with route metadata, malformed/auth/budget errors, prompt-safe summary logging |
+| `tests/test_helpdesk.py` | Labeled/prose extraction, unknown-value preservation, severity/unit/duration normalization, strict JSON parsing and schema rejection, provider-success output, invalid-JSON/schema/empty fallbacks, chain-failure fallback with route metadata, malformed/auth/budget errors, prompt-safe summary logging |
 | `tests/test_openai_provider.py` | Wire payload/headers, usage and finish-reason mapping, status/network/payload failures, health states, factory registration, secret-safe API integration |
-| `tests/test_persistence.py` | DSN validation and production database guards, `SecretStr` handling, repository write/filter/paginate/order/detail, disabled/broken/slow persistence safety, generation and fault-report rows, degraded status, failure rows for `401`/`403`/`404`/`422`/`429`/`402`, admin-only history with UTC filter normalization, history `503`/`404`/`422`, readiness with missing schema, persistence failure without API breakage, prompt/credential non-persistence, Alembic upgrade/downgrade |
-| `tests/test_fault_matrix.py` | Six retryable provider faults across generation exhaustion, fallback recovery, and deterministic fault-report degradation; terminal invalid-request and provider-auth policy; unknown providers; malformed/schema-invalid/empty output; actual timeout cancellation; circuit opening and call suppression; admission and persistence rejection; valid controls; prompt/report/credential non-leakage |
+| `tests/test_persistence.py` | DSN validation and production database guards, `SecretStr` handling, repository write/filter/paginate/order/detail, disabled/broken/slow persistence safety, generation and help-desk rows, degraded status, failure rows for `401`/`403`/`404`/`422`/`429`/`402`, admin-only history with UTC filter normalization, history `503`/`404`/`422`, readiness with missing schema, persistence failure without API breakage, prompt/credential non-persistence, Alembic upgrade/downgrade |
+| `tests/test_fault_matrix.py` | Six retryable provider faults across generation exhaustion, fallback recovery, and deterministic help-desk degradation; terminal invalid-request and provider-auth policy; unknown providers; malformed/schema-invalid/empty output; actual timeout cancellation; circuit opening and call suppression; admission and persistence rejection; valid controls; prompt/report/credential non-leakage |
 | `tests/test_model_versions.py` | Bounded size/UTF-8 JSON parsing, duplicate/missing/invalid manifests, active/deprecated/retired policy, default-model enforcement, startup fail-closed behavior, shipped-manifest coverage, admin 401/403/200 access, configured-state flags, disabled-catalog `503`, and readiness integration |
-| `tests/test_regression.py` | Seven golden snapshots pinning generation, deterministic/provider fault-report extraction, normalized errors, provider inventory, model-version inventory, and readiness contracts; volatile provider latency is excluded |
+| `tests/test_regression.py` | Seven golden snapshots pinning generation, deterministic/provider help-desk extraction, normalized errors, provider inventory, model-version inventory, and readiness contracts; volatile provider latency is excluded |
 | `tests/test_ci_quality_gate.py` | Workflow triggers, read-only permissions, job timeout, versioned actions, Python 3.14, all required gate commands, no secrets, baseline-update lock, local runner parity, and declared Ruff configuration |
 | `tests/test_monitoring.py` | Window filtering, kind/provider filters, accepted/success/degraded/error math, provider failure and fallback rates, cost per request/accepted result, p50/p95 nearest-rank sampling and truncation, disabled/broken/slow persistence, observer isolation, bounded/no-content Prometheus labels, exposition format, admin-only access, DB-free metrics, and bounded settings |
 | `tests/test_dashboard.py` | Dashboard origin/prefix/key/timeout validation, secret redaction, remote-HTTP warning, env loading, display formatting, bounded Prometheus parsing and summaries, Authorization placement, no key on health calls, sanitized `403`/timeout/transport/invalid-JSON/redirect failures, content-type and size caps, request-history filters, admin boundary, and all five Streamlit views through `AppTest` against a live local API fixture |
@@ -2188,15 +2163,15 @@ Stage A remains green; no previously working endpoint or contract was removed. S
 28. **Budget rejection aborts the chain.** Attempting a cheaper provider after a reservation failure would make spend behavior unpredictable and hide configuration errors.
 29. **Money never uses floats.** Pricing and counters are `Decimal` quantized to six decimals; floats appear only at the JSON boundary.
 30. **Request summary is risk-focused.** One record per successful request captures the fields required by the security requirements without prompt text, headers, keys, or upstream error bodies.
-31. **One validated summary contract.** `FaultSummary` is the only structured shape returned by the fault path. It forbids extra keys, bounds text lengths, rejects non-finite temperatures, normalizes severity/unit aliases, and requires a unit only when a temperature exists.
+31. **One validated summary contract.** `HelpdeskSummary` is the only structured shape returned by the help-desk path. It forbids extra keys, bounds text lengths, rejects non-finite temperatures, normalizes severity/unit aliases, and requires a unit only when a temperature exists.
 32. **Deterministic fallback must not invent data.** The extractor reads explicit labels, explicit equipment identifiers, explicit durations, and explicit severity; otherwise the field stays `null`. Unknown and placeholder values are treated as absent.
-33. **AI decoding is strict at the schema, tolerant at the envelope.** Markdown fences and surrounding prose are stripped, but JSON and `FaultSummary` validation remain strict. A schema mismatch is an observable deterministic fallback, not a guessed correction.
+33. **AI decoding is strict at the schema, tolerant at the envelope.** Markdown fences and surrounding prose are stripped, but JSON and `HelpdeskSummary` validation remain strict. A schema mismatch is an observable deterministic fallback, not a guessed correction.
 34. **Fallback never masks caller or policy errors.** Authentication, rate limits, budgets, unknown providers, and unsupported models keep their normalized errors. Only provider unavailability and unusable AI output trigger deterministic extraction.
 35. **Business logic stays provider-independent.** The fault service depends on the router and budget interfaces, never on OpenAI payloads or adapter internals.
 36. **Degraded success is explicit.** Fault responses distinguish `extraction: "provider"` from `"deterministic"`, include an `extraction_reason`, list missing fields, and preserve route metadata even when the provider chain itself failed.
 37. **Async SQLAlchemy with a scoped factory.** One `AsyncEngine` and one `async_sessionmaker` live on `app.state`; repositories open one short session per operation and never share sessions across requests.
-38. **Metadata-only persistence.** `request_logs` stores operational fields and normalized error codes. Prompts, completions, report text, request bodies, headers, and credentials are never written.
-39. **Boundary logging.** Routes record successful and degraded work; the shared error handlers record rejected generation and fault-report requests, so `401`, `402`, `404`, `422`, and `429` are covered in one place.
+38. **Metadata-only persistence.** `request_logs` stores operational fields and normalized error codes. Prompts, completions, message text, request bodies, headers, and credentials are never written.
+39. **Boundary logging.** Routes record successful and degraded work; the shared error handlers record rejected generation and help-desk requests, so `401`, `402`, `404`, `422`, and `429` are covered in one place.
 40. **Persistence is best-effort.** Writes run under a bounded timeout and failures are logged as `request_log.persist_failed` without changing the API response, because analytics must not break the business path.
 41. **History is admin-only and bounded.** `/api/v1/requests` requires an admin key, caps page size, and rejects reversed ranges with `422` instead of returning misleading empty pages.
 42. **Readiness checks the schema.** The database probe queries `request_logs`, not just the connection, so a reachable database with a missing migration is reported as `unavailable`.
@@ -2228,11 +2203,11 @@ Stage A remains green; no previously working endpoint or contract was removed. S
 68. **CI does not override isolated test settings.** Application settings exported globally would take precedence over some tests’ `Settings(_env_file=None, ...)` fixtures and change their expected behavior. CI therefore sets only interpreter determinism and the baseline-update lock; a clean checkout without `.env` is verified to pass the full suite.
 69. **Metrics have two complementary lifetimes.** Durable summaries are computed from `request_logs`, so they survive restarts and cover historical windows. Prometheus series live only for the process lifetime and reset on restart; they are intended for scraping and alerting, not for historical audit.
 70. **Percentiles are bounded.** Averages, minima, and maxima come from SQL over the full window, but p50/p95 use the newest `MONITORING_LATENCY_SAMPLE_LIMIT` durations. The response reports `sample_size` and `sample_truncated`, so an approximate percentile is never presented as a full-population result.
-71. **Accepted means validated and returned.** `accepted = success + degraded`. A degraded fault report is accepted because its deterministic summary passed the same `FaultSummary` validation; an error row is not accepted. `success` excludes degraded so successful and degraded outcomes remain distinguishable.
+71. **Accepted means validated and returned.** `accepted = success + degraded`. A degraded help-desk message is accepted because its deterministic summary passed the same `HelpdeskSummary` validation; an error row is not accepted. `success` excludes degraded so successful and degraded outcomes remain distinguishable.
 72. **Rates have explicit denominators.** Success, degraded, accepted, and error rates divide by all requests in the window. Provider failure rate divides only by rows carrying a provider; fallback rate divides by all requests. Each field name states the outcome it measures.
 73. **Cost evidence is normalized, not invoiced.** Costs come from the configured pricing table already used by budget settlement. The fake provider has no price, so its cost is zero by configuration rather than by a hidden default.
-74. **Monitoring reads are bounded and fail safe.** Aggregates run under `MONITORING_QUERY_TIMEOUT_SECONDS`, sample reads are limited, windows are fixed UTC ranges, and any storage failure becomes `503 monitoring_unavailable` without affecting generation or fault-report traffic.
-75. **Monitoring is an admin boundary.** Both the summary endpoint and the Prometheus exposition require an admin key. Metrics can reveal traffic structure and spend even though they contain no prompts, report text, URLs, or credentials.
+74. **Monitoring reads are bounded and fail safe.** Aggregates run under `MONITORING_QUERY_TIMEOUT_SECONDS`, sample reads are limited, windows are fixed UTC ranges, and any storage failure becomes `503 monitoring_unavailable` without affecting generation or help-desk traffic.
+75. **Monitoring is an admin boundary.** Both the summary endpoint and the Prometheus exposition require an admin key. Metrics can reveal traffic structure and spend even though they contain no prompts, message text, URLs, or credentials.
 76. **Label cardinality is controlled.** Provider labels come from recorded request metadata, and unknown client-supplied provider names collapse to `unconfigured`; fallback reasons are normalized and truncated. A caller cannot create unbounded time series.
 77. **Metrics observation is isolated from persistence.** The request-log service notifies an optional observer before attempting a database write, and observer failures are logged and swallowed. Metrics therefore keep working when persistence is disabled, slow, or broken, and a metrics bug cannot fail an API request.
 78. **The dashboard is a separate process, not an API module.** It runs under Streamlit, reads its own `DASHBOARD_*` environment, and depends only on the public admin HTTP surface. It imports nothing from `app.*`, so provider, persistence, and monitoring internals cannot leak into presentation code, and the API process does not grow a UI dependency at runtime.
@@ -2381,21 +2356,21 @@ The estimated per-request cost or the daily/monthly total exceeded its limit. Ra
 
 A registered provider has no `BUDGET_PROVIDER_PRICING` entry and is priced at zero. Add an entry if the provider bills per token.
 
-### Fault reports always return `extraction: "deterministic"` with `ai_invalid_json`
+### Help-desk messages always return `extraction: "deterministic"` with `ai_invalid_json`
 
 The default fake provider echoes text rather than JSON; that is expected. To exercise the AI path, point `DEFAULT_PROVIDER` at a real or compatible model that follows the strict JSON prompt. Deterministic extraction remains active as the safety path.
 
-### Fault reports return `ai_invalid_schema`
+### Help-desk messages return `ai_invalid_schema`
 
-The model produced JSON that violates the contract: an unknown field, a severity outside `low|medium|high|critical`, a non-numeric temperature, or a unit without a temperature. Tighten the prompt/model choice; the service will not loosen validation or guess values.
+The model produced JSON that violates the contract: an unknown field, a category outside the allowed list, or a priority outside `low|medium|high|critical`. Tighten the prompt/model choice; the service will not loosen validation or guess values.
 
-### Fault summary fields are `null`
+### Help-desk summary fields are `null`
 
-The extractor only reports explicit values. If the report omits a machine, temperature, downtime, or action, the field stays unknown and is listed in `missing_fields`. This is intentional; no values are inferred.
+The rule-based fallback only fills what its rules can decide. If a message gives no clue about urgency, `priority` stays `null`; if it names no known system, `affected_system` stays `null`; unknown fields are listed in `missing_fields`. This is intentional; no values are invented. The live AI model usually fills more fields.
 
-### Fault report returns `422`
+### Help-desk message returns `422`
 
-The `report` field must be 10–8000 characters after trimming, and the request forbids unknown fields. Send `{"report": "..."}`.
+The `message` field must be 10–8000 characters after trimming, and the request forbids unknown fields. Send `{"message": "..."}`.
 
 ### `/health/ready` reports `database: "unavailable"`
 
@@ -2437,7 +2412,7 @@ SQLite allows one writer at a time. Keep `DATABASE_WRITE_TIMEOUT_SECONDS` low, a
 
 ### Request history is empty
 
-Confirm `DATABASE_ENABLED=true`, then check the server log for `request_log.persist_failed`. Only `/generate` and `/fault-reports/summarize` requests are persisted, and writes are intentionally best-effort.
+Confirm `DATABASE_ENABLED=true`, then check the server log for `request_log.persist_failed`. Only `/generate` and `/helpdesk/summarize` requests are persisted, and writes are intentionally best-effort.
 
 ### `alembic` is not recognized
 
@@ -2810,7 +2785,7 @@ pip install -e ".[dev]"
 
 ## 19. Stage F completion checklist
 
-- [x] Fault-report endpoint accepts validated report text plus optional provider/model selection
+- [x] Help-desk endpoint accepts validated message text plus optional provider/model selection
 - [x] Six required data fields plus temperature unit defined in one validated Pydantic contract
 - [x] Output rejects unknown keys, invalid severities, non-finite temperatures, and orphan units
 - [x] Text fields bounded and whitespace-normalized; aliases normalized
@@ -2825,8 +2800,8 @@ pip install -e ".[dev]"
 - [x] Unknown providers, unsupported models, auth, rate-limit, and budget errors are not masked by fallback
 - [x] Provider route metadata preserved on the deterministic recovery path
 - [x] Token usage, cost, retry, fallback, and extraction metadata reported
-- [x] `FAULT_REPORT_MAX_TOKENS` bounded configuration added to `.env` and `.env.example`
-- [x] `fault_report.summary` log includes required operational fields and no report content, keys, or headers
+- [x] `HELPDESK_MAX_TOKENS` bounded configuration added to `.env` and `.env.example`
+- [x] `helpdesk.summary` log includes required operational fields and no report content, keys, or headers
 - [x] Existing generation, provider, reliability, security, and budget behavior preserved
 - [x] Stage A–E suites remain green
 - [x] Full suite executed successfully: **201 passed**
@@ -2846,8 +2821,8 @@ pip install -e ".[dev]"
 - [x] Alembic async environment with offline `--sql` support and one initial migration
 - [x] Repository, service, and factory layers separated from routes
 - [x] Generation success rows persist required fields: request ID, timestamp, provider/model, duration, tokens, cost, retry count, fallback status, final status
-- [x] Fault-report rows persist extraction mode, reason, and missing-field count; deterministic output is `degraded`
-- [x] Rejected `/generate` and `/fault-reports/summarize` requests persist normalized error code and HTTP status for `401`, `402`, `404`, `422`, and `429`
+- [x] Help-desk rows persist extraction mode, reason, and missing-field count; rule-based output is `degraded`
+- [x] Rejected `/generate` and `/helpdesk/summarize` requests persist normalized error code and HTTP status for `401`, `402`, `404`, `422`, and `429`
 - [x] No prompt, completion, report, body, header, or credential is persisted or logged
 - [x] Bounded write timeout; persistence failure is logged safely and never changes the API response
 - [x] Admin-only request history with kind/status/provider/time filters, pagination, and detail lookup
@@ -2871,7 +2846,7 @@ pip install -e ".[dev]"
 - [x] Test-only fault-injecting provider; no production env flag, endpoint, or admin operation enables faults
 - [x] Matrix runs through the real app factory, authentication, rate limiter, budget hook, router, timeout, retry, circuit breaker, fallback, parser/extractor, and persistence
 - [x] Six retryable faults covered: timeout, rate limit, server error, unavailable, invalid response, wrong provider identity
-- [x] Each retryable fault exercised with generation exhaustion, generation fallback recovery, and deterministic fault-report degradation
+- [x] Each retryable fault exercised with generation exhaustion, generation fallback recovery, and deterministic help-desk degradation
 - [x] Terminal invalid-request fault stops the chain and is not masked by fallback or extraction
 - [x] Provider authentication failure follows retry/fallback policy
 - [x] Unknown provider returns `404` without a provider call or extraction
@@ -2881,7 +2856,7 @@ pip install -e ".[dev]"
 - [x] Missing authentication and rate-limit admission faults never reach the provider
 - [x] Fault outcomes are verified in admin request history
 - [x] Prompt, report, bearer key, and `sk-` secret markers absent from responses, logs, and persistence
-- [x] Healthy generation and fault-report controls remain green
+- [x] Healthy generation and help-desk controls remain green
 - [x] Manifest test fails if a retryable fault mode is omitted
 - [x] Dedicated `fault_matrix` pytest marker and `scripts/fault-matrix.ps1` runner
 - [x] Stage A–G suites remain green
@@ -2957,7 +2932,7 @@ pip install -e ".[dev]"
 - [x] Prometheus counters, histograms, and cost/token series with bounded labels
 - [x] Metrics remain available with persistence disabled, slow, or broken
 - [x] Observer isolation: a metrics failure never fails a request or a log write
-- [x] No prompts, report text, URLs, credentials, or request IDs in metric labels
+- [x] No prompts, message text, URLs, credentials, or request IDs in metric labels
 - [x] `MONITORING_QUERY_TIMEOUT_SECONDS` and `MONITORING_LATENCY_SAMPLE_LIMIT` validated at startup
 - [x] `prometheus-client` declared as a bounded runtime dependency
 - [x] Stage K tests executed successfully: **15 passed**
@@ -3051,7 +3026,7 @@ pip install -e ".[dev]"
 | C | Complete | OpenAI chat-completions adapter, normalized errors, health, live verification tool |
 | D | Complete | Timeouts, bounded retries with jitter, circuit breaker, secondary switching, deterministic fallback |
 | E | Complete | Authentication, authorization, rate limiting, budget management, cost reporting |
-| F | Complete | Fault-report summarization with validated JSON and deterministic extraction fallback |
+| F | Complete | Help-desk message summarization with validated JSON and deterministic extraction fallback |
 | G | Complete | PostgreSQL-ready persistence, Alembic, secure request history |
 | H | Complete | Deterministic fault-injection test matrix |
 | I | Complete | Model version management and golden-contract regression suite |

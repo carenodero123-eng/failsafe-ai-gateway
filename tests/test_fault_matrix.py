@@ -42,24 +42,21 @@ pytestmark = pytest.mark.fault_matrix
 USER_KEY = "matrix-user-key-0123456789abcdef"
 ADMIN_KEY = "matrix-admin-key-0123456789abcdef"
 PROMPT_MARKER = "MATRIX-CONFIDENTIAL-PROMPT"
-REPORT_MARKER = "MATRIX-CONFIDENTIAL-REPORT"
+MESSAGE_MARKER = "MATRIX-CONFIDENTIAL-MESSAGE"
 ERROR_SECRET = "sk-matrix-secret-0123456789"
 
-REPORT = """Machine: Press 4
-Fault description: Bearing seized after abnormal vibration
-Temperature: 80 C
-Downtime: 10 minutes
-Action taken: Replaced the bearing
-Severity: high"""
+MESSAGE = """Category: Account access
+Priority: high
+System: VPN
+Summary: The VPN rejects my password after the reset
+Action: Reset the VPN token"""
 
 VALID_SUMMARY = {
-    "machine": "Conveyor 3",
-    "fault_description": "Bearing seized after abnormal vibration",
-    "temperature": 87.0,
-    "temperature_unit": "C",
-    "downtime": "2 hours",
-    "action_taken": "Replaced the bearing and realigned the belt",
-    "severity": "high",
+    "category": "email",
+    "priority": "critical",
+    "affected_system": "Outlook",
+    "summary": "Nobody in the office can send email",
+    "suggested_action": "Check the mail server status",
 }
 VALID_SUMMARY_JSON = json.dumps(VALID_SUMMARY)
 
@@ -250,14 +247,14 @@ def _summarize(
     client: TestClient,
     request_id: str,
     *,
-    report: str = REPORT,
+    message: str = MESSAGE,
     provider: str | None = None,
 ):
-    body: dict = {"report": report}
+    body: dict = {"message": message}
     if provider is not None:
         body["provider"] = provider
     return client.post(
-        "/api/v1/fault-reports/summarize",
+        "/api/v1/helpdesk/summarize",
         headers=_user_headers(request_id),
         json=body,
     )
@@ -364,9 +361,9 @@ def test_generation_fallback_recovers_from_provider_fault(case: FaultCase) -> No
     RETRYABLE_FAULTS,
     ids=[case.mode for case in RETRYABLE_FAULTS],
 )
-def test_fault_report_degrades_to_deterministic_extraction(case: FaultCase) -> None:
+def test_helpdesk_degrades_to_deterministic_extraction(case: FaultCase) -> None:
     provider = FaultProvider(fault=case.mode)
-    request_id = f"matrix-report-{case.mode}"
+    request_id = f"matrix-message-{case.mode}"
 
     with _running(provider, _settings(fallback=False)) as (client, _):
         response = _summarize(client, request_id)
@@ -380,13 +377,13 @@ def test_fault_report_degrades_to_deterministic_extraction(case: FaultCase) -> N
         assert body["fallback_used"] is False
         assert body["retry_count"] == 2
         assert body["providers_tried"] == ["primary"]
-        assert body["summary"]["machine"] == "Press 4"
+        assert body["summary"]["affected_system"] == "VPN"
         assert body["total_tokens"] == 0
         assert body["cost_usd"] == 0.0
         assert provider.calls == 3
 
         row = _row(client, request_id)
-        assert row["kind"] == "fault_report"
+        assert row["kind"] == "helpdesk"
         assert row["status"] == "degraded"
         assert row["http_status"] == 200
         assert row["error_code"] is None
@@ -403,7 +400,7 @@ def test_client_errors_are_not_masked_by_fallback_or_extraction() -> None:
 
     with _running(provider, settings) as (client, _):
         generation = _generate(client, "matrix-terminal-generation")
-        summary = _summarize(client, "matrix-terminal-report")
+        summary = _summarize(client, "matrix-terminal-message")
 
         assert generation.status_code == 400
         assert generation.json()["error"]["code"] == "provider_invalid_request"
@@ -412,7 +409,7 @@ def test_client_errors_are_not_masked_by_fallback_or_extraction() -> None:
         assert provider.calls == 2
 
         generation_row = _row(client, "matrix-terminal-generation")
-        summary_row = _row(client, "matrix-terminal-report")
+        summary_row = _row(client, "matrix-terminal-message")
         for row in (generation_row, summary_row):
             assert row["status"] == "error"
             assert row["error_code"] == "provider_invalid_request"
@@ -432,7 +429,7 @@ def test_unknown_provider_is_not_masked() -> None:
         )
         summary = _summarize(
             client,
-            "matrix-unknown-report",
+            "matrix-unknown-message",
             provider="ghost",
         )
 
@@ -443,7 +440,7 @@ def test_unknown_provider_is_not_masked() -> None:
         assert provider.calls == 0
 
         generation_row = _row(client, "matrix-unknown-generation")
-        summary_row = _row(client, "matrix-unknown-report")
+        summary_row = _row(client, "matrix-unknown-message")
         for row in (generation_row, summary_row):
             assert row["status"] == "error"
             assert row["error_code"] == "provider_not_found"
@@ -468,7 +465,7 @@ def test_provider_authentication_faults_follow_the_reliability_policy() -> None:
 
     provider = FaultProvider(fault="authentication")
     with _running(provider, _settings(fallback=False)) as (client, _):
-        response = _summarize(client, "matrix-auth-report")
+        response = _summarize(client, "matrix-auth-message")
 
         assert response.status_code == 200
         body = response.json()
@@ -482,7 +479,7 @@ def test_provider_authentication_faults_follow_the_reliability_policy() -> None:
     ("content", "extraction", "reason"),
     [
         ("not-json-output", "deterministic", "ai_invalid_json"),
-        ('{"severity": "urgent"}', "deterministic", "ai_invalid_schema"),
+        ('{"priority": "whenever"}', "deterministic", "ai_invalid_schema"),
         ("{}", "deterministic", "ai_empty_summary"),
         (VALID_SUMMARY_JSON, "provider", None),
     ],
@@ -517,11 +514,11 @@ def test_provider_output_faults_have_explicit_extraction_outcomes(
 
         if extraction == "provider":
             assert body["provider"] == "primary"
-            assert body["summary"]["machine"] == "Conveyor 3"
+            assert body["summary"]["affected_system"] == "Outlook"
             assert body["total_tokens"] == 14
         else:
             assert body["provider"] == "primary"
-            assert body["summary"]["machine"] == "Press 4"
+            assert body["summary"]["affected_system"] == "VPN"
 
 
 def test_timeout_fault_is_bounded_and_cancelled() -> None:
@@ -575,7 +572,7 @@ def test_success_control_paths_remain_healthy() -> None:
 
     with _running(provider, _settings(fallback=False)) as (client, _):
         generation = _generate(client, "matrix-control-generation")
-        summary = _summarize(client, "matrix-control-report")
+        summary = _summarize(client, "matrix-control-message")
 
         assert generation.status_code == 200
         assert generation.json()["provider"] == "primary"
@@ -586,11 +583,11 @@ def test_success_control_paths_remain_healthy() -> None:
         body = summary.json()
         assert body["extraction"] == "provider"
         assert body["extraction_reason"] is None
-        assert body["summary"]["machine"] == "Conveyor 3"
+        assert body["summary"]["affected_system"] == "Outlook"
         assert provider.calls == 2
 
         assert _row(client, "matrix-control-generation")["status"] == "success"
-        assert _row(client, "matrix-control-report")["status"] == "success"
+        assert _row(client, "matrix-control-message")["status"] == "success"
 
 
 def test_fault_metadata_is_persisted_without_content_or_secret_leaks(
@@ -615,8 +612,8 @@ def test_fault_metadata_is_persisted_without_content_or_secret_leaks(
         )
         summary = _summarize(
             client,
-            "matrix-leak-report",
-            report=f"{REPORT_MARKER}\n{REPORT}",
+            "matrix-leak-message",
+            message=f"{MESSAGE_MARKER}\n{MESSAGE}",
         )
 
         assert generation.status_code == 502
@@ -625,19 +622,19 @@ def test_fault_metadata_is_persisted_without_content_or_secret_leaks(
         assert ERROR_SECRET not in generation.text
         assert ERROR_SECRET not in summary.text
         assert PROMPT_MARKER not in generation.text
-        assert REPORT_MARKER not in summary.text
+        assert MESSAGE_MARKER not in summary.text
 
         rows = _history(client)
         serialized_rows = json.dumps(rows)
         assert PROMPT_MARKER not in serialized_rows
-        assert REPORT_MARKER not in serialized_rows
+        assert MESSAGE_MARKER not in serialized_rows
         assert ERROR_SECRET not in serialized_rows
         assert USER_KEY not in serialized_rows
         assert "Authorization" not in serialized_rows
 
         logged = " ".join(str(record.__dict__) for record in caplog.records)
         assert PROMPT_MARKER not in logged
-        assert REPORT_MARKER not in logged
+        assert MESSAGE_MARKER not in logged
         assert ERROR_SECRET not in logged
         assert USER_KEY not in logged
         assert "Authorization: Bearer [REDACTED]" in logged

@@ -1,9 +1,10 @@
-"""How the IT Fault Desk talks to the FailSafe AI Gateway.
+"""How the IT Help Desk talks to the FailSafe AI Gateway.
 
 This is the only place the application touches AI, and it never talks to an
-AI company directly: it sends the fault report to the gateway over HTTP and
-receives fixed, validated fields back. Timeouts, retries, budget, fallback
-and logging all happen inside the gateway, so this file stays small.
+AI company directly: it sends the staff member's message to the gateway over
+HTTP and receives fixed, validated ticket fields back. Timeouts, retries,
+budget, fallback and logging all happen inside the gateway, so this file stays
+small.
 """
 
 from __future__ import annotations
@@ -13,25 +14,17 @@ from dataclasses import dataclass, field
 
 import httpx
 
-from faultdesk import __version__
+from servicedesk import __version__
 
-FAULT_PATH = "/api/v1/fault-reports/summarize"
-SUMMARY_FIELDS = (
-    "machine",
-    "fault_description",
-    "temperature",
-    "temperature_unit",
-    "downtime",
-    "action_taken",
-    "severity",
-)
+SUMMARIZE_PATH = "/api/v1/helpdesk/summarize"
+TICKET_FIELDS = ("category", "priority", "affected_system", "summary", "suggested_action")
 
 
 @dataclass(frozen=True)
-class StructuredReport:
-    """What the gateway returned for one fault report."""
+class TicketFields:
+    """What the gateway returned for one help-desk message."""
 
-    summary: dict[str, object]
+    fields: dict[str, object]
     extraction: str
     extraction_reason: str | None
     provider: str | None
@@ -66,7 +59,7 @@ class GatewayClient:
         transport: httpx.BaseTransport | None = None,
     ) -> None:
         self._base_url = base_url.rstrip("/")
-        headers = {"User-Agent": f"it-fault-desk/{__version__}"}
+        headers = {"User-Agent": f"it-help-desk/{__version__}"}
         if api_key:
             headers["Authorization"] = f"Bearer {api_key}"
         self._client = httpx.Client(
@@ -96,15 +89,15 @@ class GatewayClient:
         except ValueError:
             return False
 
-    def structure(self, report: str, *, provider: str | None = None) -> StructuredReport:
-        """Turn a free-text fault report into fixed fields through the gateway."""
+    def summarize(self, message: str, *, provider: str | None = None) -> TicketFields:
+        """Turn a free-text help-desk message into ticket fields via the gateway."""
 
-        body: dict[str, object] = {"report": report}
+        body: dict[str, object] = {"message": message}
         if provider:
             body["provider"] = provider
         started = time.perf_counter()
         try:
-            response = self._client.post(f"{self._base_url}{FAULT_PATH}", json=body)
+            response = self._client.post(f"{self._base_url}{SUMMARIZE_PATH}", json=body)
         except httpx.TimeoutException:
             raise GatewayError(
                 "gateway_timeout", "The AI gateway did not answer in time.", unreachable=True
@@ -126,8 +119,8 @@ class GatewayClient:
                 str(error.get("message") or f"The gateway returned HTTP {response.status_code}."),
             )
         summary = payload.get("summary") if isinstance(payload.get("summary"), dict) else {}
-        return StructuredReport(
-            summary={name: summary.get(name) for name in SUMMARY_FIELDS},
+        return TicketFields(
+            fields={name: summary.get(name) for name in TICKET_FIELDS},
             extraction=str(payload.get("extraction") or "unknown"),
             extraction_reason=payload.get("extraction_reason"),
             provider=payload.get("provider"),

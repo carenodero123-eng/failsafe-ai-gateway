@@ -112,16 +112,16 @@ $gen = Invoke-Api -Method POST -Path "/api/v1/generate" -Body @{
 }
 Show-Proof $gen
 
-# 3. The main use case, now answered by the real model.
-Write-Step "3" "Fault report summary (live)" "Expect extraction=provider and every summary field filled in."
+# 3. The AI feature, now answered by the real model.
+Write-Step "3" "Help-desk message -> ticket (live)" "Expect extraction=provider and every ticket field filled in."
 Wait-Presenter
-$report = "Machine: Server rack 2`nFault: Cooling fan failure caused overheating`nTemperature: 78 C`nDowntime: 45 minutes`nAction taken: Replaced the cooling fan and restarted the rack`nSeverity: high"
-$fault = Invoke-Api -Method POST -Path "/api/v1/fault-reports/summarize" -Body @{
+$message = "Hi IT, I'm locked out of my account after the password reset and can't log in. I have a payroll deadline today, please help asap."
+$ticket = Invoke-Api -Method POST -Path "/api/v1/helpdesk/summarize" -Body @{
     provider = "openai"
     model    = $Model
-    report   = $report
+    message  = $message
 }
-Show-Proof $fault
+Show-Proof $ticket
 
 # 4. Monitoring now shows real and fake traffic side by side.
 Write-Step "4" "Monitoring summary" "by_provider separates 'fake' and 'openai'. Refresh the dashboard to show it."

@@ -1,8 +1,8 @@
-"""The IT Fault Desk's own ticket database (SQLite).
+"""The IT Help Desk's own ticket database (SQLite).
 
 Tickets are the application's business data, so the application stores them,
-including the reporter's own description. The gateway, by contrast, never
-stores report text: it only keeps operational metadata. That split is part of
+including the staff member's own message. The gateway, by contrast, never
+stores message text: it only keeps operational metadata. That split is part of
 why the gateway is middleware and this is the application.
 """
 
@@ -16,27 +16,27 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
-from faultdesk.gateway import StructuredReport
+from servicedesk.gateway import TicketFields
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-SEVERITIES = ("critical", "high", "medium", "low")
+PRIORITIES = ("critical", "high", "medium", "low")
+CATEGORIES = ("account_access", "email", "network", "hardware", "software", "printing", "other")
 STATUSES = ("open", "closed")
-NOT_STRUCTURED = "not_structured"
+NOT_SUMMARISED = "not_summarised"
+EDITABLE = ("category", "priority", "affected_system", "summary", "suggested_action", "notes", "status")
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS tickets (
     id                INTEGER PRIMARY KEY AUTOINCREMENT,
     created_at        TEXT NOT NULL,
-    reporter          TEXT,
+    requester         TEXT,
     location          TEXT,
-    description       TEXT NOT NULL,
-    machine           TEXT,
-    fault_description TEXT,
-    temperature       REAL,
-    temperature_unit  TEXT,
-    downtime          TEXT,
-    action_taken      TEXT,
-    severity          TEXT,
+    message           TEXT NOT NULL,
+    category          TEXT,
+    priority          TEXT,
+    affected_system   TEXT,
+    summary           TEXT,
+    suggested_action  TEXT,
     extraction        TEXT NOT NULL,
     extraction_reason TEXT,
     provider          TEXT,
@@ -45,31 +45,30 @@ CREATE TABLE IF NOT EXISTS tickets (
     gateway_request   TEXT,
     latency_ms        REAL,
     cost_usd          REAL,
+    notes             TEXT,
     status            TEXT NOT NULL DEFAULT 'open'
 )
 """
 
 
 def default_path() -> Path:
-    override = os.environ.get("FAULTDESK_DB", "").strip()
-    return Path(override) if override else PROJECT_ROOT / "data" / "faultdesk.db"
+    override = os.environ.get("SERVICEDESK_DB", "").strip()
+    return Path(override) if override else PROJECT_ROOT / "data" / "servicedesk.db"
 
 
 def _now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 
-def _structured_values(result: StructuredReport | None) -> dict[str, object]:
+def _field_values(result: TicketFields | None) -> dict[str, object]:
     if result is None:
         return {
-            "machine": None,
-            "fault_description": None,
-            "temperature": None,
-            "temperature_unit": None,
-            "downtime": None,
-            "action_taken": None,
-            "severity": None,
-            "extraction": NOT_STRUCTURED,
+            "category": None,
+            "priority": None,
+            "affected_system": None,
+            "summary": None,
+            "suggested_action": None,
+            "extraction": NOT_SUMMARISED,
             "extraction_reason": "gateway_unreachable",
             "provider": None,
             "providers_tried": "",
@@ -78,16 +77,13 @@ def _structured_values(result: StructuredReport | None) -> dict[str, object]:
             "latency_ms": None,
             "cost_usd": None,
         }
-    summary = result.summary
-    temperature = summary.get("temperature")
+    fields = result.fields
     return {
-        "machine": summary.get("machine"),
-        "fault_description": summary.get("fault_description"),
-        "temperature": float(temperature) if isinstance(temperature, (int, float)) else None,
-        "temperature_unit": summary.get("temperature_unit"),
-        "downtime": summary.get("downtime"),
-        "action_taken": summary.get("action_taken"),
-        "severity": summary.get("severity"),
+        "category": fields.get("category"),
+        "priority": fields.get("priority"),
+        "affected_system": fields.get("affected_system"),
+        "summary": fields.get("summary"),
+        "suggested_action": fields.get("suggested_action"),
         "extraction": result.extraction,
         "extraction_reason": result.extraction_reason,
         "provider": result.provider,
@@ -118,18 +114,18 @@ class TicketStore:
 
     def add(
         self,
-        description: str,
-        result: StructuredReport | None,
+        message: str,
+        result: TicketFields | None,
         *,
-        reporter: str | None = None,
+        requester: str | None = None,
         location: str | None = None,
     ) -> int:
         values = {
             "created_at": _now(),
-            "reporter": (reporter or "").strip() or None,
+            "requester": (requester or "").strip() or None,
             "location": (location or "").strip() or None,
-            "description": description.strip(),
-            **_structured_values(result),
+            "message": message.strip(),
+            **_field_values(result),
         }
         columns = ", ".join(values)
         marks = ", ".join(f":{name}" for name in values)
@@ -140,8 +136,8 @@ class TicketStore:
             )
             return int(cursor.lastrowid)
 
-    def restructure(self, ticket_id: int, result: StructuredReport) -> None:
-        values = _structured_values(result)
+    def resummarise(self, ticket_id: int, result: TicketFields) -> None:
+        values = _field_values(result)
         assignments = ", ".join(f"{name} = :{name}" for name in values)
         with self._connect() as connection:
             connection.execute(
@@ -149,11 +145,33 @@ class TicketStore:
                 {**values, "id": ticket_id},
             )
 
-    def set_status(self, ticket_id: int, status: str) -> None:
-        if status not in STATUSES:
+    def update(self, ticket_id: int, changes: dict[str, object]) -> None:
+        """Edit a ticket's working fields (support staff corrections)."""
+
+        unknown = set(changes) - set(EDITABLE)
+        if unknown:
+            raise ValueError(f"fields cannot be edited: {sorted(unknown)}")
+        if "status" in changes and changes["status"] not in STATUSES:
             raise ValueError("unknown ticket status")
+        if changes.get("priority") not in (None, *PRIORITIES):
+            raise ValueError("unknown priority")
+        if changes.get("category") not in (None, *CATEGORIES):
+            raise ValueError("unknown category")
+        if not changes:
+            return
+        assignments = ", ".join(f"{name} = :{name}" for name in changes)
         with self._connect() as connection:
-            connection.execute("UPDATE tickets SET status = ? WHERE id = ?", (status, ticket_id))
+            connection.execute(
+                f"UPDATE tickets SET {assignments} WHERE id = :id",  # noqa: S608 - whitelisted names
+                {**changes, "id": ticket_id},
+            )
+
+    def set_status(self, ticket_id: int, status: str) -> None:
+        self.update(ticket_id, {"status": status})
+
+    def delete(self, ticket_id: int) -> None:
+        with self._connect() as connection:
+            connection.execute("DELETE FROM tickets WHERE id = ?", (ticket_id,))
 
     def get(self, ticket_id: int) -> dict[str, object] | None:
         with self._connect() as connection:
@@ -161,15 +179,17 @@ class TicketStore:
         return dict(row) if row else None
 
     def list(
-        self, *, status: str | None = None, severity: str | None = None
+        self,
+        *,
+        status: str | None = None,
+        priority: str | None = None,
+        category: str | None = None,
     ) -> list[dict[str, object]]:
         clauses, params = [], []
-        if status:
-            clauses.append("status = ?")
-            params.append(status)
-        if severity:
-            clauses.append("severity = ?")
-            params.append(severity)
+        for column, value in (("status", status), ("priority", priority), ("category", category)):
+            if value:
+                clauses.append(f"{column} = ?")
+                params.append(value)
         where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
         with self._connect() as connection:
             rows = connection.execute(

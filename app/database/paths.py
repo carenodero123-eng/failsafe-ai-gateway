@@ -7,8 +7,8 @@ from app.database.records import RequestLogKind
 
 def request_kind_for_path(path: str) -> RequestLogKind | None:
     normalized = path.rstrip("/")
-    if normalized.endswith("/fault-reports/summarize"):
-        return "fault_report"
+    if normalized.endswith("/helpdesk/summarize"):
+        return "helpdesk"
     if normalized.endswith("/generate"):
         return "generation"
     return None

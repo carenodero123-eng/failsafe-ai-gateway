@@ -1,16 +1,16 @@
-"""Public fault-report request and response schemas."""
+"""Public help-desk request and response schemas."""
 
 from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.faults.models import ExtractionMode, FaultSummary
+from app.helpdesk.models import ExtractionMode, HelpdeskSummary
 
 
-class FaultReportRequest(BaseModel):
+class HelpdeskRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    report: str = Field(min_length=10, max_length=8000)
+    message: str = Field(min_length=10, max_length=8000)
     provider: str | None = Field(
         default=None,
         pattern=r"^[a-z][a-z0-9_-]{0,31}$",
@@ -18,7 +18,7 @@ class FaultReportRequest(BaseModel):
     )
     model: str | None = Field(default=None, max_length=100)
 
-    @field_validator("report", "model")
+    @field_validator("message", "model")
     @classmethod
     def _strip_text(cls, value: str | None) -> str | None:
         if value is None:
@@ -29,12 +29,12 @@ class FaultReportRequest(BaseModel):
         return value
 
 
-class FaultSummaryResponse(BaseModel):
+class HelpdeskSummaryResponse(BaseModel):
     request_id: str = Field(min_length=1, max_length=64)
-    summary: FaultSummary
+    summary: HelpdeskSummary
     extraction: ExtractionMode
     extraction_reason: str | None = Field(default=None, max_length=64)
-    missing_fields: list[str] = Field(default_factory=list, max_length=6)
+    missing_fields: list[str] = Field(default_factory=list, max_length=5)
     selected_provider: str = Field(min_length=1, max_length=32)
     provider: str | None = Field(default=None, max_length=32)
     model: str | None = Field(default=None, max_length=100)

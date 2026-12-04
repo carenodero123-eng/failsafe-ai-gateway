@@ -32,7 +32,7 @@ dev = [
 ]
 
 [tool.setuptools.packages.find]
-include = ["app*", "dashboard*", "faultdesk*"]
+include = ["app*", "dashboard*", "servicedesk*"]
 
 [tool.pytest.ini_options]
 minversion = "8.0"

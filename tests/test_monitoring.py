@@ -113,7 +113,7 @@ def _tracked_entries() -> list[RequestLogEntry]:
         ),
         _entry(
             request_id="req-tracked-04",
-            kind="fault_report",
+            kind="helpdesk",
             occurred_at=NOW - timedelta(minutes=3),
             duration_ms=40.0,
             prompt_tokens=8,
@@ -131,7 +131,7 @@ def _tracked_entries() -> list[RequestLogEntry]:
         ),
         _entry(
             request_id="req-tracked-05",
-            kind="fault_report",
+            kind="helpdesk",
             occurred_at=NOW - timedelta(minutes=2),
             provider=None,
             selected_provider="fake",
@@ -232,7 +232,7 @@ async def test_aggregation_reports_latency_cost_and_outcomes(
     assert totals.latency.sample_truncated is False
 
     kinds = {metrics.kind: metrics for metrics in report.by_kind}
-    assert set(kinds) == {"generation", "fault_report"}
+    assert set(kinds) == {"generation", "helpdesk"}
     generation = kinds["generation"]
     assert generation.requests == 4
     assert generation.accepted == 2
@@ -247,7 +247,7 @@ async def test_aggregation_reports_latency_cost_and_outcomes(
     assert generation.latency.p50_ms == 10.0
     assert generation.latency.p95_ms == 30.0
 
-    fault = kinds["fault_report"]
+    fault = kinds["helpdesk"]
     assert fault.requests == 2
     assert fault.accepted == 2
     assert fault.successful == 0
@@ -552,8 +552,8 @@ def test_summary_reports_live_recorded_requests() -> None:
             json={"messages": [{"role": "user", "content": "hello"}]},
         )
         fault = client.post(
-            "/api/v1/fault-reports/summarize",
-            json={"report": "Pump 7 overheated and stopped for 20 minutes."},
+            "/api/v1/helpdesk/summarize",
+            json={"message": "Outlook stopped syncing my calendar this morning."},
         )
         response = client.get("/api/v1/monitoring/summary")
 
@@ -571,7 +571,7 @@ def test_summary_reports_live_recorded_requests() -> None:
     assert body["totals"]["latency"]["sample_size"] == 2
     assert {item["kind"] for item in body["by_kind"]} == {
         "generation",
-        "fault_report",
+        "helpdesk",
     }
     assert sum(item["requests"] for item in body["by_provider"]) == 2
 
@@ -589,8 +589,8 @@ def test_summary_rates_and_cost_ratios() -> None:
                 },
             )
         client.post(
-            "/api/v1/fault-reports/summarize",
-            json={"report": "Compressor C2 tripped after a pressure spike."},
+            "/api/v1/helpdesk/summarize",
+            json={"message": "The office printer is jamming again."},
         )
         body = client.get("/api/v1/monitoring/summary").json()
 

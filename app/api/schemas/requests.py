@@ -13,7 +13,7 @@ class RequestLogItem(BaseModel):
 
     id: int = Field(ge=1)
     request_id: str = Field(min_length=1, max_length=64)
-    kind: Literal["generation", "fault_report"]
+    kind: Literal["generation", "helpdesk"]
     occurred_at: datetime
     auth_role: str | None = Field(default=None, max_length=16)
     selected_provider: str | None = Field(default=None, max_length=32)

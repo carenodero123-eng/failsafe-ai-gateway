@@ -1,4 +1,4 @@
-# Starts the IT Fault Desk: an example application built on the FailSafe AI Gateway.
+# Starts the IT Help Desk: an example application built on the FailSafe AI Gateway.
 # The gateway API must be running (scripts\run-dev.ps1 or start-all.ps1).
 param(
     [int]$Port = 8502,
@@ -11,7 +11,7 @@ $ErrorActionPreference = "Stop"
 Set-Location (Split-Path -Parent $PSScriptRoot)
 
 if ($HostAddress -notin @("127.0.0.1", "localhost", "::1")) {
-    throw "Refusing to expose the Fault Desk outside loopback."
+    throw "Refusing to expose the Help Desk outside loopback."
 }
 
 $python = Join-Path $PWD ".venv\Scripts\python.exe"
@@ -19,12 +19,12 @@ if (-not (Test-Path $python)) {
     throw "Virtual environment not found. Run .\scripts\setup.ps1 first."
 }
 
-$env:FAULTDESK_GATEWAY_URL = $GatewayUrl
-$env:FAULTDESK_PROVIDER = $Provider
+$env:SERVICEDESK_GATEWAY_URL = $GatewayUrl
+$env:SERVICEDESK_PROVIDER = $Provider
 
 # Its own colours (orange / teal), so it is clearly a different application
 # from the gateway's purple operations dashboard.
-& $python -m streamlit run faultdesk/app.py `
+& $python -m streamlit run servicedesk/app.py `
     --server.address $HostAddress `
     --server.port $Port `
     --server.headless true `

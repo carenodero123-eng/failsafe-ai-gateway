@@ -15,7 +15,7 @@ REQUEST_EXPORT_LIMIT = 2000
 REQUEST_COLUMNS = [
     ("request_id", "Unique ID of the request (also returned to the caller)"),
     ("occurred_at", "When it finished (UTC)"),
-    ("kind", "generation or fault_report"),
+    ("kind", "generation or helpdesk"),
     ("selected_provider / provider", "Provider asked for, and provider that answered"),
     ("providers_tried", "Every provider the gateway tried, in order"),
     ("model", "Model that produced the answer"),
@@ -26,11 +26,11 @@ REQUEST_COLUMNS = [
     ("fallback_used / fallback_reason", "Whether the fallback answered, and why"),
     ("status", "success, degraded (rule-based) or error"),
     ("error_code / http_status", "Normalised error and HTTP status"),
-    ("extraction / missing_field_count", "Fault reports: AI or rule-based, fields left empty"),
+    ("extraction / missing_field_count", "Help-desk messages: AI or rule-based, fields left empty"),
 ]
 
 NOT_STORED = (
-    "Prompts, AI answers, fault-report text, API keys and request headers are "
+    "Prompts, AI answers, help-desk message text, API keys and request headers are "
     "never stored. The log is safe to share with operations staff."
 )
 
@@ -103,7 +103,7 @@ def render_data() -> None:
     with columns[0]:
         ui.card(
             "Request-log database",
-            "Every generation and fault-report request, including refused ones, "
+            "Every generation and help-desk request, including refused ones, "
             "is written by the API as one row in the request_logs table.",
             accent="violet",
             labels=[

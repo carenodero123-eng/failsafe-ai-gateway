@@ -8,11 +8,11 @@ All commands assume Windows PowerShell and the repository root. The application 
 |---|---|---|
 | FastAPI service | http://127.0.0.1:8000 | `scripts\run-dev.ps1` |
 | Streamlit dashboard | http://127.0.0.1:8501 | `scripts\dashboard.ps1` |
-| IT Fault Desk (example application) | http://127.0.0.1:8502 | `scriptsaultdesk.ps1` |
+| IT Help Desk (example application) | http://127.0.0.1:8502 | `scripts\servicedesk.ps1` |
 
 The dashboard talks to the API over HTTP. Keep the API running while the dashboard is open.
 
-`.\start-all.ps1` starts all of them in labelled windows (5 - IT FAULT DESK is the example application). The Fault Desk calls the gateway like any department application would; with live mode on it asks the gateway for the real AI model.
+`.\start-all.ps1` starts all of them in labelled windows (5 - IT HELP DESK is the example application). The Help Desk calls the gateway like any department application would; with live mode on it asks the gateway for the real AI model.
 
 ---
 
@@ -236,7 +236,7 @@ Dashboard pages and what they show (sidebar groups). The dashboard opens on **Pr
 **Test lab** (replaces running tests from PowerShell)
 
 - **Feature tests** - fake provider, live provider, timeouts, retries, budget limit and deterministic fallback: a live check and the automated tests for each, or all at once.
-- **Playground** - send text-generation and fault-report requests to the fake or live provider and see the answer, route, latency, tokens and cost.
+- **Playground** - send text-generation and help-desk requests to the fake or live provider and see the answer, route, latency, tokens and cost.
 - **Failure scenarios** - run one or all of 14 fault-injection scenarios (timeout, rate limit, bad JSON, model version change, circuit breaker…) with a plain-English explanation of each.
 - **Test suites** - run any pytest suite, including the local CI quality gate, with live progress, per-test results and a run history.
 - **Load test** - send a burst of parallel requests and see p50/p95/p99, throughput and rate-limit rejections.
@@ -269,22 +269,22 @@ Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/api/v1/generate" `
 
 Expected fields: `provider: "fake"`, deterministic `content`, token usage, `providers_tried: ["fake"]`, `fallback_used: false`.
 
-### Fault report
+### Help-desk message (the AI feature)
 
 ```powershell
-$report = "Machine: Server rack 2`nFault: Cooling fan failure caused overheating`nTemperature: 78 C`nDowntime: 45 minutes`nAction taken: Replaced the cooling fan and restarted the rack`nSeverity: high"
+$message = "Hi IT, I'm locked out of my account after the password reset and can't log in. I have a payroll deadline today, please help asap."
 
-$faultBody = @{
+$helpdeskBody = @{
   provider = "fake"
   model = "fake-small"
-  report = $report
+  message = $message
 } | ConvertTo-Json -Depth 5
 
-Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/api/v1/fault-reports/summarize" `
-  -ContentType "application/json" -Body $faultBody | ConvertTo-Json -Depth 6
+Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/api/v1/helpdesk/summarize" `
+  -ContentType "application/json" -Body $helpdeskBody | ConvertTo-Json -Depth 6
 ```
 
-Expected: a validated `summary` object with `machine`, `fault_description`, `temperature`, `downtime`, `action_taken`, `severity`, plus token and cost fields. `extraction` is `provider` when the provider returns valid JSON and `deterministic` when rule-based extraction is used instead.
+Expected: a validated `summary` object with `category`, `priority`, `affected_system`, `summary` and `suggested_action`, plus token and cost fields. With the fake provider, `extraction` is `deterministic` (the rule-based fallback, reason `ai_invalid_json`) and the message above gives `category: account_access`, `priority: high`, `affected_system: Payroll system`. With a real model, `extraction` is `provider`.
 
 ### Observe
 
@@ -348,7 +348,7 @@ $env:RELIABILITY_SECONDARY_PROVIDER = " "
 $env:RELIABILITY_FALLBACK_PROVIDER = " "
 
 # Reasoning models count reasoning tokens against the completion cap.
-$env:FAULT_REPORT_MAX_TOKENS = "1024"
+$env:HELPDESK_MAX_TOKENS = "1024"
 ```
 
 Two details matter:
@@ -435,24 +435,24 @@ Expected shape:
 
 `cost_usd` is computed from configured pricing (`$0.15` input / `$0.60` output per million tokens), not from the provider invoice. A free plan still bills $0.
 
-### 7.8 Real fault-report summarization
+### 7.8 Real help-desk summarization
 
 ```powershell
-$report = "Machine: Server rack 2`nFault: Cooling fan failure caused overheating`nTemperature: 78 C`nDowntime: 45 minutes`nAction taken: Replaced the cooling fan and restarted the rack`nSeverity: high"
+$message = "Hi IT, I'm locked out of my account after the password reset and can't log in. I have a payroll deadline today, please help asap."
 
-$faultBody = @{
+$helpdeskBody = @{
   provider = "openai"
   model = "openai/gpt-oss-120b"
-  report = $report
+  message = $message
 } | ConvertTo-Json -Depth 5
 
-Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/api/v1/fault-reports/summarize" `
-  -ContentType "application/json" -Body $faultBody | ConvertTo-Json -Depth 6
+Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/api/v1/helpdesk/summarize" `
+  -ContentType "application/json" -Body $helpdeskBody | ConvertTo-Json -Depth 6
 ```
 
-Expected: `extraction: "provider"`, `missing_fields: []`, every summary field populated from the report, and `fallback_used: false`.
+Expected: `extraction: "provider"`, every ticket field filled from the message, and `fallback_used: false`.
 
-If the model returns unusable JSON, the service falls back to deterministic extraction, sets `extraction: "deterministic"`, and records `extraction_reason`. That is designed behavior, not a failure.
+If the model returns unusable JSON, the service falls back to the rule-based extractor, sets `extraction: "deterministic"`, and records `extraction_reason`. That is designed behavior, not a failure.
 
 ### 7.9 How to prove the result is real
 
@@ -475,10 +475,10 @@ Invoke-RestMethod "http://127.0.0.1:8000/api/v1/model-versions" | ConvertTo-Json
 What to check:
 
 - `by_provider` separates `fake` and `openai`.
-- `by_kind` contains `generation` and `fault_report`.
+- `by_kind` contains `generation` and `helpdesk`.
 - Request records include provider, model, tokens, cost, duration, and `fallback_used`.
 - Metrics contain `ai_adapter_requests_total` and `ai_adapter_errors_total`.
-- No key, authorization header, or report body appears in history or metrics.
+- No key, authorization header, or message text appears in history or metrics.
 
 Model IDs rejected by the provider appear as `provider_invalid_request` with HTTP 400 in the API and as `status: "error"` in history. Client errors are never masked by fallback.
 
@@ -546,7 +546,7 @@ To clear provider variables in a window that stays open:
 Remove-Item Env:OPENAI_API_KEY, Env:OPENAI_BASE_URL, Env:OPENAI_MODELS, `
   Env:OPENAI_DEFAULT_MODEL, Env:MODEL_VERSION_MANIFEST, Env:RELIABILITY_MAX_ATTEMPTS, `
   Env:RELIABILITY_SECONDARY_PROVIDER, Env:RELIABILITY_FALLBACK_PROVIDER, `
-  Env:FAULT_REPORT_MAX_TOKENS -ErrorAction SilentlyContinue
+  Env:HELPDESK_MAX_TOKENS -ErrorAction SilentlyContinue
 ```
 
 The SQLite file under `data\` remains; delete it only if you want to discard request history.

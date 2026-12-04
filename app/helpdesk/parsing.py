@@ -1,4 +1,4 @@
-"""Parse and validate AI-produced fault summaries."""
+"""Parse and validate AI-produced help-desk summaries."""
 
 from __future__ import annotations
 
@@ -7,12 +7,12 @@ from typing import Literal
 
 from pydantic import ValidationError
 
-from app.faults.models import FaultSummary
+from app.helpdesk.models import HelpdeskSummary
 
 ParseFailureReason = Literal["ai_invalid_json", "ai_invalid_schema"]
 
 
-class FaultSummaryParseError(Exception):
+class HelpdeskSummaryParseError(Exception):
     """AI output could not be decoded into the validated summary contract."""
 
     def __init__(self, reason: ParseFailureReason) -> None:
@@ -20,7 +20,7 @@ class FaultSummaryParseError(Exception):
         self.reason = reason
 
 
-def parse_fault_summary(content: str) -> FaultSummary:
+def parse_helpdesk_summary(content: str) -> HelpdeskSummary:
     """Decode strict JSON from a provider response and validate it.
 
     Models occasionally wrap JSON in markdown fences or add prose. The parser
@@ -30,7 +30,7 @@ def parse_fault_summary(content: str) -> FaultSummary:
 
     text = content.strip()
     if not text:
-        raise FaultSummaryParseError("ai_invalid_json")
+        raise HelpdeskSummaryParseError("ai_invalid_json")
 
     if text.startswith("```"):
         lines = text.splitlines()
@@ -43,17 +43,17 @@ def parse_fault_summary(content: str) -> FaultSummary:
     start = text.find("{")
     end = text.rfind("}")
     if start < 0 or end <= start:
-        raise FaultSummaryParseError("ai_invalid_json")
+        raise HelpdeskSummaryParseError("ai_invalid_json")
 
     try:
         payload = json.loads(text[start : end + 1])
     except (json.JSONDecodeError, ValueError) as error:
-        raise FaultSummaryParseError("ai_invalid_json") from error
+        raise HelpdeskSummaryParseError("ai_invalid_json") from error
 
     if not isinstance(payload, dict):
-        raise FaultSummaryParseError("ai_invalid_json")
+        raise HelpdeskSummaryParseError("ai_invalid_json")
 
     try:
-        return FaultSummary.model_validate(payload)
+        return HelpdeskSummary.model_validate(payload)
     except ValidationError as error:
-        raise FaultSummaryParseError("ai_invalid_schema") from error
+        raise HelpdeskSummaryParseError("ai_invalid_schema") from error

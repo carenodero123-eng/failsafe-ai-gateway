@@ -83,14 +83,14 @@ Invoke-Api -Method POST -Path "/api/v1/generate" -Body @{
     max_tokens  = 64
 } | Out-Null
 
-# 4. The main use case: turn a messy fault report into structured fields.
-Write-Step "4" "Fault report summary (fake)" "Turns a free-text fault report into machine, fault, temperature, downtime, action, severity."
+# 4. The AI feature: turn a help-desk message into ticket fields.
+Write-Step "4" "Help-desk message -> ticket (fake)" "Turns a staff member's message into category, priority, affected system, summary and suggested action."
 Wait-Presenter
-$report = "Machine: Server rack 2`nFault: Cooling fan failure caused overheating`nTemperature: 78 C`nDowntime: 45 minutes`nAction taken: Replaced the cooling fan and restarted the rack`nSeverity: high"
-Invoke-Api -Method POST -Path "/api/v1/fault-reports/summarize" -Body @{
+$message = "Hi IT, I'm locked out of my account after the password reset and can't log in. I have a payroll deadline today, please help asap."
+Invoke-Api -Method POST -Path "/api/v1/helpdesk/summarize" -Body @{
     provider = "fake"
     model    = $Model
-    report   = $report
+    message  = $message
 } | Out-Null
 
 # 5. Monitoring: the requests above are counted here and on the dashboard.

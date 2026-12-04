@@ -13,7 +13,7 @@ import streamlit as st
 from dashboard import testing, ui
 from dashboard.client import ApiClient, DashboardApiError
 from dashboard.formatting import format_ms, format_usd
-from dashboard.views.lab import DEFAULT_REPORT, SAMPLE_REPORTS
+from dashboard.views.lab import DEFAULT_MESSAGE, SAMPLE_MESSAGES
 
 LIVE_PROVIDER = "openai"
 RESULTS_KEY = "live_test_results"
@@ -96,9 +96,9 @@ def _run_tests(client: ApiClient, model: str | None) -> list[dict]:
         }
     )
 
-    # 3. The AI feature: fault report summarised by the real model.
-    probe = client.summarize_fault(
-        SAMPLE_REPORTS[DEFAULT_REPORT],
+    # 3. The AI feature: a help-desk message turned into a ticket by the real model.
+    probe = client.summarize_message(
+        SAMPLE_MESSAGES[DEFAULT_MESSAGE],
         provider=LIVE_PROVIDER,
         model=model,
     )
@@ -108,7 +108,7 @@ def _run_tests(client: ApiClient, model: str | None) -> list[dict]:
     extraction = body.get("extraction")
     results.append(
         {
-            "Test": "3. Fault-report summary",
+            "Test": "3. Help-desk message → ticket",
             "Result": "pass" if probe.status_code == 200 and real else "fail",
             "What it proves": "The AI feature works end to end on the real model.",
             "Detail": (
@@ -184,7 +184,7 @@ def render_live_tests() -> None:
         run = st.button("Run live tests", type="primary", key="live_run", width="stretch")
     st.caption(
         "Three real requests: provider health, a short text generation and a "
-        "fault-report summary. Each one is a real, billable call (the Groq free "
+        "help-desk message turned into a ticket. Each one is a real, billable call (the Groq free "
         "tier costs nothing)."
     )
 

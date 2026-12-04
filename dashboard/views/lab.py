@@ -25,25 +25,24 @@ SAMPLE_PROMPTS = {
     "Custom": "",
 }
 
-# Example fault reports from an ordinary office / IT department. The feature
-# works on any equipment fault report; these are only sample inputs.
-SAMPLE_REPORTS = {
-    "Server room (free text)": "Server rack 2 in the main server room shut down twice "
-    "overnight. The rack was hot to touch and the cooling fan was making a grinding noise. "
-    "IT support restarted it at 06:10 but it shut down again. Needs checking before staff "
-    "log in.",
-    "Server rack (structured)": "Machine: Server rack 2\nFault: Cooling fan failure caused "
-    "overheating\nTemperature: 78 C\nDowntime: 45 minutes\nAction taken: Replaced the cooling "
-    "fan and restarted the rack\nSeverity: high",
-    "Air conditioning (structured)": "Machine: Air-conditioning unit AC-4\nFault: Compressor "
-    "stopped and the office overheated\nTemperature: 31 C\nDowntime: 3 hours\nAction taken: "
-    "Reset the compressor and cleaned the filter\nSeverity: medium",
-    "Office printer (incomplete)": "The office printer on floor 3 kept jamming this afternoon. "
-    "Not sure how long it was out of use. Someone looked at it.",
+# Example IT help-desk messages, as office staff would write them.
+SAMPLE_MESSAGES = {
+    "Locked out (urgent)": "Hi IT, I'm locked out of my account after the password reset "
+    "and can't log in. I have a payroll deadline today, please help asap.",
+    "Office Wi-Fi down (critical)": "The whole office lost Wi-Fi about ten minutes ago and "
+    "nobody can reach the internet or the shared drive.",
+    "Outlook slow (medium)": "Outlook keeps freezing for a few seconds whenever I open an "
+    "attachment. It's slow but I can still work.",
+    "Printer toner (low)": "Could someone replace the toner in the floor 3 printer when you "
+    "get a chance? No rush.",
+    "Labelled message": "Category: Software\nPriority: High\nSystem: Excel\n"
+    "Summary: Excel crashes when opening the budget workbook\n"
+    "Action: Repair the Office installation",
+    "Vague message": "Hello, just checking in about the thing from last week. Thanks.",
     "Custom": "",
 }
 
-DEFAULT_REPORT = "Server rack (structured)"
+DEFAULT_MESSAGE = "Locked out (urgent)"
 
 OUTCOME_COLORS = alt.Scale(
     domain=["passed", "failed", "error", "skipped"],
@@ -147,7 +146,7 @@ def render_playground() -> None:
     )
     providers = _providers()
     _live_hint(providers)
-    generation_tab, fault_tab = st.tabs(["✍️ Text generation", "🛠️ Fault report"])
+    generation_tab, helpdesk_tab = st.tabs(["✍️ Text generation", "🎧 Help-desk message"])
 
     with generation_tab:
         provider, model = _provider_picker(providers, "pg")
@@ -190,32 +189,32 @@ def render_playground() -> None:
         if last is not None:
             _render_generation(last)
 
-    with fault_tab:
-        provider, model = _provider_picker(providers, "fr")
-        sample = st.selectbox("Example report", list(SAMPLE_REPORTS), key="fr_sample")
-        report = st.text_area(
-            "Fault report",
-            value=SAMPLE_REPORTS[sample],
+    with helpdesk_tab:
+        provider, model = _provider_picker(providers, "hd")
+        sample = st.selectbox("Example message", list(SAMPLE_MESSAGES), key="hd_sample")
+        message = st.text_area(
+            "Help-desk message",
+            value=SAMPLE_MESSAGES[sample],
             height=150,
-            key=f"fr_report_{sample}",
+            key=f"hd_message_{sample}",
             max_chars=8000,
         )
-        if st.button("Summarise report", type="primary", key="fr_send"):
-            if len(report.strip()) < 10:
-                st.warning("A fault report needs at least 10 characters.")
+        if st.button("Turn into a ticket", type="primary", key="hd_send"):
+            if len(message.strip()) < 10:
+                st.warning("A help-desk message needs at least 10 characters.")
             else:
-                with st.spinner("Extracting fields…"), ui.api_client() as client:
+                with st.spinner("Summarising the message…"), ui.api_client() as client:
                     try:
-                        probe = client.summarize_fault(report.strip(), provider=provider, model=model)
+                        probe = client.summarize_message(message.strip(), provider=provider, model=model)
                     except DashboardApiError as error:
                         ui.render_api_error(error)
                         probe = None
                 if probe is not None:
-                    st.session_state["fr_last"] = probe
-                    _remember("fault_report", provider, probe)
-        last = st.session_state.get("fr_last")
+                    st.session_state["hd_last"] = probe
+                    _remember("helpdesk", provider, probe)
+        last = st.session_state.get("hd_last")
         if last is not None:
-            _render_fault(last)
+            _render_helpdesk(last)
 
     history = st.session_state.get("playground_history")
     if history:
@@ -244,7 +243,7 @@ def _render_generation(probe: Probe) -> None:
         st.json(payload)
 
 
-def _render_fault(probe: Probe) -> None:
+def _render_helpdesk(probe: Probe) -> None:
     payload = probe.payload if isinstance(probe.payload, dict) else {}
     if probe.status_code != 200:
         _error_box(probe)
@@ -551,7 +550,7 @@ def render_load_test() -> None:
     providers = _providers()
     with st.form("load_form"):
         columns = st.columns(4)
-        kind = columns[0].selectbox("Request type", ["generation", "fault_report"], key="load_kind")
+        kind = columns[0].selectbox("Request type", ["generation", "helpdesk"], key="load_kind")
         names = [item.name for item in providers]
         default = next((i for i, item in enumerate(providers) if item.is_default), 0)
         provider = columns[1].selectbox("Provider", names, index=default, key="load_provider")
@@ -600,8 +599,8 @@ def _run_load(kind: str, provider: str, total: int, concurrency: int):
             if kind == "generation":
                 probe = client.generate(f"Load test request {index}", provider=provider, max_tokens=64)
             else:
-                probe = client.summarize_fault(
-                    SAMPLE_REPORTS[DEFAULT_REPORT], provider=provider
+                probe = client.summarize_message(
+                    SAMPLE_MESSAGES[DEFAULT_MESSAGE], provider=provider
                 )
             payload = probe.payload if isinstance(probe.payload, dict) else {}
             return testing.LoadOutcome(

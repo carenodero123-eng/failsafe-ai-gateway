@@ -1,4 +1,4 @@
-"""Structured fault-report summarization endpoint."""
+"""Structured IT help-desk message summarization endpoint (the AI feature)."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from fastapi import APIRouter, Request
 
 from app.api.deps import (
     AuthIdentityDep,
-    FaultReportServiceDep,
+    HelpdeskServiceDep,
     RequestLogServiceDep,
     SettingsDep,
 )
@@ -18,38 +18,38 @@ from app.api.errors import (
     PROVIDER_ERROR_RESPONSES,
     SECURITY_ERROR_RESPONSES,
 )
-from app.api.schemas.faults import FaultReportRequest, FaultSummaryResponse
+from app.api.schemas.helpdesk import HelpdeskRequest, HelpdeskSummaryResponse
 from app.database.records import RequestLogEntry, utc_now
 
-logger = logging.getLogger("app.api.faults")
+logger = logging.getLogger("app.api.helpdesk")
 
-router = APIRouter(tags=["faults"])
+router = APIRouter(tags=["helpdesk"])
 
 
 @router.post(
-    "/fault-reports/summarize",
-    response_model=FaultSummaryResponse,
+    "/helpdesk/summarize",
+    response_model=HelpdeskSummaryResponse,
     responses={
         **PROVIDER_ERROR_RESPONSES,
         **SECURITY_ERROR_RESPONSES,
         **BUDGET_ERROR_RESPONSES,
     },
-    summary="Summarize a fault report into validated structured data",
+    summary="Summarize an IT help-desk message into validated ticket fields",
 )
-async def summarize_fault_report(
-    payload: FaultReportRequest,
+async def summarize_helpdesk_message(
+    payload: HelpdeskRequest,
     request: Request,
     identity: AuthIdentityDep,
-    service: FaultReportServiceDep,
+    service: HelpdeskServiceDep,
     request_log: RequestLogServiceDep,
     settings: SettingsDep,
-) -> FaultSummaryResponse:
+) -> HelpdeskSummaryResponse:
     started = time.perf_counter()
     selected_provider = payload.provider or settings.default_provider
     request.state.selected_provider = selected_provider
     request.state.model = payload.model
     result = await service.summarize(
-        report=payload.report,
+        message=payload.message,
         provider=payload.provider,
         model=payload.model,
         request_id=request.state.request_id,
@@ -60,7 +60,7 @@ async def summarize_fault_report(
     await request_log.record(
         RequestLogEntry(
             request_id=request.state.request_id,
-            kind="fault_report",
+            kind="helpdesk",
             occurred_at=utc_now(),
             auth_role=identity.role,
             selected_provider=result.selected_provider,
@@ -84,9 +84,9 @@ async def summarize_fault_report(
     )
 
     logger.info(
-        "fault_report.summary",
+        "helpdesk.summary",
         extra={
-            "event": "fault_report.summary",
+            "event": "helpdesk.summary",
             "request_id": request.state.request_id,
             "auth_role": identity.role,
             "requested_provider": result.selected_provider,
@@ -107,7 +107,7 @@ async def summarize_fault_report(
         },
     )
 
-    return FaultSummaryResponse(
+    return HelpdeskSummaryResponse(
         request_id=request.state.request_id,
         summary=result.summary,
         extraction=result.extraction,

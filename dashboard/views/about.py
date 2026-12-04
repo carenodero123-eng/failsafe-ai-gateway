@@ -16,13 +16,13 @@ digraph G {
 
   subgraph cluster_apps { label="Consumers (they have the business purpose)"; fontcolor="#2563EB";
     color="#93C5FD"; style="rounded,dashed,filled"; fillcolor="#EFF6FF"; fontname="Helvetica";
-    app1 [label="IT Fault Desk\\n(built, port 8502)" color="#EA580C" fillcolor="#FFF7ED"];
+    app1 [label="IT Help Desk app\\n(built, port 8502)" color="#EA580C" fillcolor="#FFF7ED"];
     app2 [label="Help-desk assistant\\n(possible)" color="#2563EB"];
     app3 [label="Any future\\ndepartment app" color="#2563EB"]; }
 
   subgraph cluster_adapter { label="FailSafe AI Gateway (this project: the middleware)"; fontcolor="#7C3AED";
     color="#7C3AED"; style="rounded,filled"; fillcolor="#F5F3FF"; fontname="Helvetica bold";
-    api [label="One HTTP API\\n/generate · /fault-reports" color="#7C3AED"];
+    api [label="One HTTP API\\n/generate · /helpdesk" color="#7C3AED"];
     guards [label="Guards\\nauth · rate limit · budget" color="#DB2777"];
     route [label="Reliability\\ntimeout · retry · circuit\\nfallback" color="#EA580C"];
     log [label="Request log · metrics\\n(no prompts, no secrets)" color="#0D9488"];
@@ -98,14 +98,14 @@ BRIEF_COVERAGE = [
         "Module": "M4",
         "Part of the brief": "A request log that never stores secrets",
         "How the project meets it": "One database row of timing, cost and outcome per request; "
-        "no prompts, answers, report text or keys are kept.",
+        "no prompts, answers, message text or keys are kept.",
         "See it in the dashboard": "Data → Stored data (Excel export)",
     },
     {
         "Module": "M4",
         "Part of the brief": "One AI task through the gateway",
-        "How the project meets it": "Fault-report summarisation into fixed, validated fields.",
-        "See it in the dashboard": "Test lab → Playground → Fault report",
+        "How the project meets it": "IT help-desk messages turned into fixed, validated ticket fields.",
+        "See it in the dashboard": "Test lab → Playground → Help-desk message",
     },
     {
         "Module": "M4 · M5",
@@ -205,35 +205,33 @@ def render_project_overview() -> None:
 
     st.markdown("### The real task it performs")
     st.write(
-        "To prove the gateway on something real, it performs one AI task: turning a "
-        "free-text fault report, the kind any department writes when equipment "
-        "breaks, into fixed fields that other software can use. The examples here "
-        "come from an office IT setting, but the task works for any equipment. If "
-        "the AI’s answer is broken, rule-based extraction fills in only what the "
-        "report actually says; anything unknown stays empty instead of being invented."
+        "To prove the gateway on something real, it performs one AI task: reading an "
+        "IT help-desk message, written by a member of staff in plain words, and "
+        "turning it into the fixed fields a support ticket needs: category, "
+        "priority, affected system, a one-line summary and a suggested first step. "
+        "If the AI’s answer is broken or the AI is down, simple rules fill in what "
+        "they can tell for certain, and anything unknown stays empty instead of "
+        "being invented."
     )
     left, right = st.columns(2)
     with left:
         ui.card(
-            "Fault report as someone writes it",
-            "Server rack 2 in the main server room shut down twice overnight. The rack "
-            "was hot to touch and the cooling fan was making a grinding noise. IT "
-            "support restarted it at 06:10 but it shut down again.",
+            "Message as a member of staff writes it",
+            "Hi IT, I'm locked out of my account after the password reset and can't "
+            "log in. I have a payroll deadline today, please help asap.",
             accent="blue",
         )
     with right:
         ui.card(
-            "What the gateway returns (live AI model)",
-            "A checked, fixed set of fields that any application can rely on. "
-            "Without the AI, the rule-based fallback fills only the fields it can "
-            "read for certain and lists the rest as missing.",
+            "What the gateway returns",
+            "A checked, fixed set of fields that any application can rely on.",
             accent="green",
             labels=[
-                ("machine", "Server rack 2"),
-                ("fault", "Overheating; cooling fan grinding"),
-                ("severity", "high"),
-                ("action taken", "Restarted by IT support at 06:10"),
-                ("missing fields", "listed explicitly, never guessed"),
+                ("category", "account access"),
+                ("priority", "high (one person cannot work, deadline today)"),
+                ("affected system", "Payroll system"),
+                ("summary", "User locked out after a password reset"),
+                ("suggested action", "Verify identity, then unlock the account"),
             ],
         )
 
@@ -280,21 +278,21 @@ def render_project_overview() -> None:
         icon=":material/account_tree:",
     )
 
-    st.markdown("### An application built on it: IT Fault Desk")
+    st.markdown("### An application built on it: IT Help Desk")
     st.write(
         "To show the difference, the project also includes a small, separate "
-        "application: the **IT Fault Desk**. Office staff report equipment faults in "
-        "plain words, and the Fault Desk asks this gateway to turn each report into a "
-        "structured ticket. The Fault Desk owns the users, the tickets and its own "
+        "application: the **IT Help Desk**. Office staff describe their IT problem in "
+        "plain words, and the Help Desk asks this gateway to turn each message into a "
+        "structured ticket. The Help Desk owns the users, the tickets and its own "
         "database; the gateway only makes the AI part reliable. When the AI is down, "
-        "the Fault Desk still creates tickets through the gateway’s fallback."
+        "the Help Desk still creates tickets through the gateway’s fallback."
     )
     st.link_button(
-        "Open the IT Fault Desk (port 8502)",
+        "Open the IT Help Desk (port 8502)",
         "http://127.0.0.1:8502",
         icon=":material/build:",
     )
-    st.caption("Started automatically by start-all.ps1 as window 5, or with .\\scripts\\faultdesk.ps1.")
+    st.caption("Started automatically by start-all.ps1 as window 5, or with .\\scripts\\servicedesk.ps1.")
 
     st.markdown("### Watch the animation")
     shown = render_video_player(
@@ -331,7 +329,7 @@ def render_how_it_works() -> None:
         ui.card(
             "No end user of its own",
             "Nobody opens the gateway to get work done. Its users are other "
-            "programs. Office staff use the IT Fault Desk; the Fault Desk "
+            "programs. Office staff use the IT Help Desk app; the Help Desk "
             "uses the gateway.",
             accent="violet",
         )
@@ -356,14 +354,14 @@ def render_how_it_works() -> None:
         "interface over many vendor APIs), a *gateway* (one entry point that "
         "applies cross-cutting policies) and an *anti-corruption layer* "
         "(vendor formats and errors never leak into the applications). The one "
-        "end-to-end feature, fault-report summarisation, is included to prove "
+        "end-to-end feature, help-desk message summarisation, is included to prove "
         "the layer works on a real task, not to make it a product."
     )
 
     st.subheader("What happens to one request")
     ui.flow(
         [
-            "App sends report",
+            "App sends message",
             "Auth & rate limit",
             "Budget reserved",
             "Provider + timeout",

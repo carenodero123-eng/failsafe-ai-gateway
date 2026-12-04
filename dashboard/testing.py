@@ -116,12 +116,12 @@ SUITES: tuple[Suite, ...] = (
         (_pytest("security & budget", "tests/test_security.py", "tests/test_budget.py"),),
     ),
     Suite(
-        "fault_reports",
-        "Fault-report feature",
+        "helpdesk",
+        "Help-desk AI feature",
         "M4",
         "The AI feature itself: strict JSON parsing, schema validation and "
         "deterministic rule-based fallback extraction.",
-        (_pytest("fault reports", "tests/test_fault_reports.py"),),
+        (_pytest("help-desk feature", "tests/test_helpdesk.py"),),
     ),
     Suite(
         "providers",
@@ -225,7 +225,7 @@ def _retryable(mode: str) -> tuple[str, ...]:
     return (
         f"{_MATRIX}::test_generation_exhaustion_returns_normalized_failure[{mode}]",
         f"{_MATRIX}::test_generation_fallback_recovers_from_provider_fault[{mode}]",
-        f"{_MATRIX}::test_fault_report_degrades_to_deterministic_extraction[{mode}]",
+        f"{_MATRIX}::test_helpdesk_degrades_to_deterministic_extraction[{mode}]",
     )
 
 
@@ -294,7 +294,7 @@ SCENARIOS: tuple[Scenario, ...] = (
         "The model returns broken JSON, JSON with the wrong fields, or an "
         "empty summary.",
         "Each case gets an explicit extraction reason and the deterministic "
-        "extractor fills only what the report really says.",
+        "extractor fills only what the message really says.",
         "AI output is untrusted input; it is validated before anyone sees it.",
         (
             f"{_MATRIX}::test_provider_output_faults_have_explicit_extraction_outcomes[invalid_json]",
@@ -319,7 +319,7 @@ SCENARIOS: tuple[Scenario, ...] = (
         "Reliability",
         "The provider reports an authentication failure.",
         "Not retried (it cannot succeed); generation uses the fallback and "
-        "fault reports degrade deterministically.",
+        "help-desk messages degrade to the rule-based fallback.",
         "A revoked key should not take the feature down.",
         (f"{_MATRIX}::test_provider_authentication_faults_follow_the_reliability_policy",),
     ),
@@ -348,7 +348,7 @@ SCENARIOS: tuple[Scenario, ...] = (
         "secret_safety",
         "No secrets or content in logs",
         "Security",
-        "Faults carrying prompt text, report text, bearer tokens and secrets.",
+        "Faults carrying prompt text, message text, bearer tokens and secrets.",
         "Only operational metadata is stored; markers never appear in "
         "responses, logs or history.",
         "Request logs must be safe to share with operations staff.",
@@ -474,14 +474,14 @@ FEATURES: tuple[Feature, ...] = (
         "When the AI fails or its answer is unusable, a rule-based fallback "
         "still produces a result from the same input, and the response says "
         "so. Unknown values stay empty instead of being made up.",
-        "Sends a fault report to the fake provider. Its answer is not valid "
+        "Sends a help-desk message to the fake provider. Its answer is not valid "
         "JSON, so the rule-based extractor takes over: watch the extraction "
         "mode switch to deterministic.",
         (
             f"{_REL}::test_router_uses_deterministic_fallback_when_remote_providers_fail",
             f"{_REL}::test_generation_api_reports_fallback_metadata",
             f"{_MATRIX}::test_generation_fallback_recovers_from_provider_fault",
-            f"{_MATRIX}::test_fault_report_degrades_to_deterministic_extraction",
+            f"{_MATRIX}::test_helpdesk_degrades_to_deterministic_extraction",
         ),
     ),
 )
@@ -972,12 +972,12 @@ CHECKS: tuple[Check, ...] = (
     Check("live", "Service is alive", "GET /health/live → 200, status ok"),
     Check("ready", "Service is ready", "GET /health/ready → 200, every check ok"),
     Check("generate", "Text generation works", "POST /generate (fake) → 200, no fallback"),
-    Check("fault", "Fault report is structured", "POST /fault-reports/summarize → 200 with fields"),
+    Check("helpdesk", "Help-desk message becomes a ticket", "POST /helpdesk/summarize → 200 with fields"),
     Check("request_id", "Request ID is echoed", "Custom X-Request-ID comes back unchanged"),
     Check("unknown_provider", "Unknown provider is refused", "→ 404 provider_not_found"),
     Check("bad_model", "Unsupported model is refused", "→ 400, not hidden by fallback"),
     Check("invalid_body", "Invalid input is refused", "Empty messages → 422"),
-    Check("short_report", "Too-short report is refused", "10-character minimum → 422"),
+    Check("short_message", "Too-short message is refused", "10-character minimum → 422"),
     Check("history", "Requests are logged", "Generated request appears in /requests"),
     Check("monitoring", "Monitoring summary works", "GET /monitoring/summary → 200"),
     Check("metrics", "Prometheus metrics work", "GET /monitoring/metrics → text exposition"),
@@ -1052,19 +1052,18 @@ def run_contract_checks(
                     and body.get("fallback_used") is False
                 )
                 record(check, "pass" if ok else "fail", f"provider={body.get('provider')}", response)
-            elif check.key == "fault":
+            elif check.key == "helpdesk":
                 response = probe(
                     "POST",
-                    "/fault-reports/summarize",
+                    "/helpdesk/summarize",
                     json={
                         "provider": "fake",
-                        "report": "Machine: Server rack 2\nFault: Cooling fan failure\n"
-                        "Temperature: 78 C\nDowntime: 45 minutes\nSeverity: high",
+                        "message": "The whole office lost Wi-Fi and nobody can reach the internet.",
                     },
                 )
                 summary = payload(response).get("summary", {})
                 ok = response.status_code == 200 and isinstance(summary, dict) and bool(
-                    summary.get("machine")
+                    summary.get("category")
                 )
                 record(
                     check,
@@ -1110,8 +1109,8 @@ def run_contract_checks(
                     f"code={error_code(response)}",
                     response,
                 )
-            elif check.key == "short_report":
-                response = probe("POST", "/fault-reports/summarize", json={"report": "short"})
+            elif check.key == "short_message":
+                response = probe("POST", "/helpdesk/summarize", json={"message": "short"})
                 record(
                     check,
                     "pass" if response.status_code == 422 else "fail",

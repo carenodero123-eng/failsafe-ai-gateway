@@ -25,23 +25,17 @@ PROJECT_MANIFEST = PROJECT_ROOT / "config" / "model_versions.json"
 BASELINE_DIR = Path(__file__).resolve().parent / "regression" / "baselines"
 UPDATE_ENV = "UPDATE_REGRESSION_BASELINES"
 
-FAULT_REPORT = (
-    "Machine: Conveyor 3\n"
-    "Fault: bearing overheating\n"
-    "Temperature: 87 C\n"
-    "Downtime: 12 minutes\n"
-    "Action taken: Replaced bearing\n"
-    "Severity: high"
+HELPDESK_MESSAGE = (
+    "Hi IT, Outlook keeps crashing when I open shared calendars. "
+    "I can still use webmail, so it is slow but I can work."
 )
 PROVIDER_SUMMARY_JSON = json.dumps(
     {
-        "machine": "Press 4",
-        "fault_description": "Hydraulic pressure dropped",
-        "temperature": 82.0,
-        "temperature_unit": "C",
-        "downtime": "25 minutes",
-        "action_taken": "Replaced seal",
-        "severity": "high",
+        "category": "email",
+        "priority": "medium",
+        "affected_system": "Outlook",
+        "summary": "Outlook crashes when opening shared calendars",
+        "suggested_action": "Repair the Outlook profile and clear the calendar cache",
     },
     sort_keys=True,
 )
@@ -109,7 +103,7 @@ def _generation_body() -> dict:
     return {
         "messages": [
             {"role": "system", "content": "Answer tersely."},
-            {"role": "user", "content": "Pump 7 vibration is high."},
+            {"role": "user", "content": "The VPN keeps disconnecting."},
         ],
         "temperature": 0.2,
         "max_tokens": 8,
@@ -129,37 +123,37 @@ def test_generation_contract_snapshot(regression_client) -> None:
     _snapshot("generation", response.status_code, body)
 
 
-def test_fault_report_deterministic_contract_snapshot(regression_client) -> None:
+def test_helpdesk_deterministic_contract_snapshot(regression_client) -> None:
     response = regression_client.post(
-        "/api/v1/fault-reports/summarize",
-        json={"report": FAULT_REPORT},
-        headers={"X-Request-ID": "regression-fault-deterministic-001"},
+        "/api/v1/helpdesk/summarize",
+        json={"message": HELPDESK_MESSAGE},
+        headers={"X-Request-ID": "regression-helpdesk-deterministic-001"},
     )
 
     assert response.status_code == 200
     assert response.json()["extraction"] == "deterministic"
     _snapshot(
-        "fault_report_deterministic",
+        "helpdesk_deterministic",
         response.status_code,
         response.json(),
     )
 
 
-def test_fault_report_provider_contract_snapshot() -> None:
+def test_helpdesk_provider_contract_snapshot() -> None:
     registry = ProviderRegistry()
     registry.register(_JsonProvider(name="fake"))
     app = create_app(_settings(), registry=registry)
 
     with TestClient(app) as client:
         response = client.post(
-            "/api/v1/fault-reports/summarize",
-            json={"report": FAULT_REPORT},
-            headers={"X-Request-ID": "regression-fault-provider-001"},
+            "/api/v1/helpdesk/summarize",
+            json={"message": HELPDESK_MESSAGE},
+            headers={"X-Request-ID": "regression-helpdesk-provider-001"},
         )
 
     assert response.status_code == 200
     assert response.json()["extraction"] == "provider"
-    _snapshot("fault_report_provider", response.status_code, response.json())
+    _snapshot("helpdesk_provider", response.status_code, response.json())
 
 
 def test_error_contract_snapshot(regression_client) -> None:

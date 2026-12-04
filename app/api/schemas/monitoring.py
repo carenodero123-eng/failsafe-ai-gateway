@@ -59,7 +59,7 @@ class PerformanceSummary(BaseModel):
 
 
 class KindPerformanceSummary(PerformanceSummary):
-    kind: Literal["generation", "fault_report"]
+    kind: Literal["generation", "helpdesk"]
 
 
 class ProviderPerformanceSummary(PerformanceSummary):

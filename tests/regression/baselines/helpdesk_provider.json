@@ -13,17 +13,15 @@
     "providers_tried": [
       "fake"
     ],
-    "request_id": "regression-fault-provider-001",
+    "request_id": "regression-helpdesk-provider-001",
     "retry_count": 0,
     "selected_provider": "fake",
     "summary": {
-      "action_taken": "Replaced seal",
-      "downtime": "25 minutes",
-      "fault_description": "Hydraulic pressure dropped",
-      "machine": "Press 4",
-      "severity": "high",
-      "temperature": 82.0,
-      "temperature_unit": "C"
+      "affected_system": "Outlook",
+      "category": "email",
+      "priority": "medium",
+      "suggested_action": "Repair the Outlook profile and clear the calendar cache",
+      "summary": "Outlook crashes when opening shared calendars"
     },
     "total_tokens": 42
   },

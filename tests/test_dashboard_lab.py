@@ -227,13 +227,14 @@ def test_client_generate_and_fault_send_expected_bodies() -> None:
         probe = client.generate("hello", provider="fake", model="fake-small", max_tokens=32)
         assert probe.status_code == 200 and probe.payload == {"provider": "fake"}
         assert probe.headers == {"x-request-id": "abcdef123456"}
-        client.summarize_fault("Machine: Press 4 failed", provider="fake")
+        client.summarize_message("My laptop will not start", provider="fake")
     first = json.loads(seen[0].content)
     assert seen[0].url.path == "/api/v1/generate"
     assert first["messages"] == [{"role": "user", "content": "hello"}]
     assert first["provider"] == "fake" and first["max_tokens"] == 32
     assert seen[0].headers["authorization"] == f"Bearer {KEY}"
-    assert seen[1].url.path == "/api/v1/fault-reports/summarize"
+    assert seen[1].url.path == "/api/v1/helpdesk/summarize"
+    assert json.loads(seen[1].content) == {"message": "My laptop will not start", "provider": "fake"}
 
 
 def test_client_probe_reports_errors_instead_of_raising() -> None:
@@ -301,10 +302,10 @@ def test_contract_checks_against_scripted_responses() -> None:
                 return reply(400, {"error": {"code": "provider_invalid_request"}})
             logged.append("rid-1")
             return reply(200, {"provider": "fake", "fallback_used": False, "request_id": "rid-1"})
-        if path == "/fault-reports/summarize":
-            if len(json["report"]) < 10:
+        if path == "/helpdesk/summarize":
+            if len(json["message"]) < 10:
                 return reply(422, {})
-            return reply(200, {"summary": {"machine": "Server rack 2"}, "extraction": "provider"})
+            return reply(200, {"summary": {"category": "network"}, "extraction": "deterministic"})
         if path == "/requests":
             if not auth:
                 return reply(401, {})
@@ -394,7 +395,7 @@ class _StubClient:
     def generate(self, prompt: str, **kwargs) -> testing.Probe:
         return testing.Probe(200, self._answer(), "", 400.0)
 
-    def summarize_fault(self, report: str, **kwargs) -> testing.Probe:
+    def summarize_message(self, message: str, **kwargs) -> testing.Probe:
         body = {**self._answer(), "extraction": "provider", "missing_fields": [], "total_tokens": 99}
         return testing.Probe(200, body, "", 900.0)
 

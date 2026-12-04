@@ -19,7 +19,7 @@ from app.database.errors import PersistenceUnavailableError
 from app.database.records import RequestLogEntry
 from app.database.repository import RequestLogRepository
 from app.database.service import RequestLogService
-from app.faults.models import FaultSummary
+from app.helpdesk.models import HelpdeskSummary
 from app.main import create_app
 from app.providers.fake import FakeProvider
 from app.providers.registry import ProviderRegistry
@@ -93,24 +93,22 @@ def _entry(**overrides) -> RequestLogEntry:
     return RequestLogEntry(**values)
 
 
-class _FaultJsonProvider(FakeProvider):
+class _HelpdeskJsonProvider(FakeProvider):
     def __init__(self) -> None:
         super().__init__(
             name="stub",
-            display_name="Stub Fault Provider",
+            display_name="Stub Help-desk Provider",
             models=("stub-small",),
             default_model="stub-small",
         )
 
     async def generate(self, request: GenerationRequest) -> GenerationResult:
-        summary = FaultSummary(
-            machine="Pump 7",
-            fault_description="Bearing overheated",
-            temperature=95.0,
-            temperature_unit="C",
-            downtime="20 minutes",
-            action_taken="Line stopped and bearing replaced",
-            severity="high",
+        summary = HelpdeskSummary(
+            category="network",
+            priority="high",
+            affected_system="VPN",
+            summary="VPN disconnects every few minutes",
+            suggested_action="Reinstall the VPN client",
         )
         return GenerationResult(
             provider=self.name,
@@ -223,7 +221,7 @@ async def test_repository_persists_filters_and_orders_request_logs() -> None:
         await repository.add(
             _entry(
                 request_id="request-fault",
-                kind="fault_report",
+                kind="helpdesk",
                 occurred_at=now,
                 provider="stub",
                 model="stub-small",
@@ -246,7 +244,7 @@ async def test_repository_persists_filters_and_orders_request_logs() -> None:
         assert errors[0].error_code == "provider_timeout"
         assert errors[0].http_status == 504
 
-        faults, fault_total = await repository.list_entries(kind="fault_report")
+        faults, fault_total = await repository.list_entries(kind="helpdesk")
         assert fault_total == 1
         assert faults[0].extraction == "deterministic"
         assert faults[0].providers_tried == ("openai", "fake")
@@ -338,26 +336,24 @@ def test_generation_success_is_persisted_with_required_fields() -> None:
     assert item["error_code"] is None
 
 
-def test_fault_report_result_is_persisted_with_extraction_metadata() -> None:
+def test_helpdesk_result_is_persisted_with_extraction_metadata() -> None:
     registry = ProviderRegistry()
     registry.register(FakeProvider())
-    registry.register(_FaultJsonProvider())
+    registry.register(_HelpdeskJsonProvider())
     settings = _settings(default_provider="stub")
     app = create_app(settings, registry=registry)
 
     with TestClient(app) as client:
         response = client.post(
-            "/api/v1/fault-reports/summarize",
-            json={
-                "report": "Pump 7 bearing overheated to 95 C; line stopped for 20 minutes."
-            },
+            "/api/v1/helpdesk/summarize",
+            json={"message": "My VPN disconnects every few minutes and I can't work."},
         )
         page = client.get("/api/v1/requests")
 
     assert response.status_code == 200
     assert response.json()["extraction"] == "provider"
     item = page.json()["items"][0]
-    assert item["kind"] == "fault_report"
+    assert item["kind"] == "helpdesk"
     assert item["status"] == "success"
     assert item["selected_provider"] == "stub"
     assert item["provider"] == "stub"
@@ -370,18 +366,18 @@ def test_fault_report_result_is_persisted_with_extraction_metadata() -> None:
     assert item["missing_field_count"] == 0
 
 
-def test_deterministic_fault_fallback_is_persisted_as_degraded() -> None:
+def test_deterministic_helpdesk_fallback_is_persisted_as_degraded() -> None:
     with _client(_settings()) as client:
         response = client.post(
-            "/api/v1/fault-reports/summarize",
-            json={"report": "Compressor C2 tripped after a pressure spike."},
+            "/api/v1/helpdesk/summarize",
+            json={"message": "The office printer is jamming again."},
         )
         page = client.get("/api/v1/requests")
 
     assert response.status_code == 200
     assert response.json()["extraction"] == "deterministic"
     item = page.json()["items"][0]
-    assert item["kind"] == "fault_report"
+    assert item["kind"] == "helpdesk"
     assert item["status"] == "degraded"
     assert item["extraction"] == "deterministic"
     assert item["extraction_reason"]
@@ -517,7 +513,7 @@ def test_request_history_requires_admin_and_supports_filters() -> None:
             headers=_headers(ADMIN_KEY),
         )
         empty = client.get(
-            "/api/v1/requests?kind=fault_report", headers=_headers(ADMIN_KEY)
+            "/api/v1/requests?kind=helpdesk", headers=_headers(ADMIN_KEY)
         )
         mixed_timezones = client.get(
             "/api/v1/requests"

@@ -26,7 +26,7 @@ from dashboard.models import (
 )
 
 WINDOWS = ("15m", "1h", "6h", "24h", "7d", "30d")
-KIND_OPTIONS = ("All kinds", "generation", "fault_report")
+KIND_OPTIONS = ("All kinds", "generation", "helpdesk")
 STATUS_OPTIONS = ("All statuses", "success", "degraded", "error")
 RAW_METRICS_DISPLAY_LIMIT = 200_000
 STATUS_COLORS = alt.Scale(
@@ -313,8 +313,8 @@ def render_requests() -> None:
     ui.hero(
         "Monitor",
         "Request history",
-        "Every generation and fault-report request, with its outcome, provider "
-        "path, latency, tokens and cost. Prompts and report text are never "
+        "Every generation and help-desk request, with its outcome, provider "
+        "path, latency, tokens and cost. Prompts and message text are never "
         "stored, so they cannot appear here.",
     )
     columns = st.columns(4)

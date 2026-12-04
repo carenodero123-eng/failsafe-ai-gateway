@@ -7,7 +7,7 @@ import streamlit as st
 from dashboard import testing, ui
 from dashboard.client import ApiClient, DashboardApiError
 from dashboard.formatting import format_ms, format_usd
-from dashboard.views.lab import DEFAULT_REPORT, SAMPLE_REPORTS, _render_run, _run_live
+from dashboard.views.lab import DEFAULT_MESSAGE, SAMPLE_MESSAGES, _render_run, _run_live
 
 LIVE_KEY = "feature_live_results"
 AUTO_KEY = "feature_auto_results"
@@ -91,9 +91,7 @@ def _live_check(key: str, client: ApiClient, provider_names: list[str]) -> dict:
         )
 
     if key == "fallback":
-        probe = client.summarize_fault(
-            SAMPLE_REPORTS[DEFAULT_REPORT], provider="fake"
-        )
+        probe = client.summarize_message(SAMPLE_MESSAGES[DEFAULT_MESSAGE], provider="fake")
         body = _payload(probe)
         summary = body.get("summary") if isinstance(body.get("summary"), dict) else {}
         filled = [name for name, value in summary.items() if value is not None]
@@ -107,8 +105,9 @@ def _live_check(key: str, client: ApiClient, provider_names: list[str]) -> dict:
                 ("Why the fallback ran", str(body.get("extraction_reason"))),
                 ("Fields filled by rules", ", ".join(filled) or "none"),
                 ("Missing (left empty, not invented)", ", ".join(body.get("missing_fields") or []) or "none"),
-                ("Machine", str(summary.get("machine"))),
-                ("Severity", str(summary.get("severity"))),
+                ("Category", str(summary.get("category"))),
+                ("Priority", str(summary.get("priority"))),
+                ("Suggested action", str(summary.get("suggested_action"))),
             ],
         )
 
