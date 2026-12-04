@@ -9,7 +9,32 @@ The finished system will route application requests across multiple AI providers
 > **Current status: STAGE M complete — all planned stages A–M are implemented.**  
 > Stage A provides the application foundation. Stage B adds the provider contract, provider registry, deterministic local fake provider, provider-management API, normalized generation endpoint, and provider error taxonomy. Stage C adds a live OpenAI chat-completions adapter behind the same contract, with validated configuration, normalized error mapping, health checks, and secret-safe handling. Stage D adds per-attempt timeouts, bounded retries with exponential backoff and jitter, per-provider circuit breakers, secondary-provider switching, and a deterministic local fallback, all orchestrated by a provider-independent reliability layer. Stage E adds bearer-key authentication with user/admin roles, admin-protected provider management, fixed-window rate limiting, concurrency-safe per-request/daily/monthly budget reservations with provider-specific pricing, cost reporting, and a risk-focused request summary log. Stage F adds an industrial help-desk summarizer that returns a Pydantic-validated structured summary, uses strict JSON validation for AI output, and falls back to deterministic rule-based extraction when the AI response is unusable, without inventing unknown values. Stage G adds asynchronous SQLAlchemy persistence with Alembic migrations, a metadata-only request-log table for generation and fault requests (including normalized failures), and admin-only request-history endpoints with filters and pagination. Stage H adds a deterministic, test-only fault-injection matrix covering provider timeouts, rate limits, server failures, invalid responses, identity mismatches, terminal client errors, malformed AI output, circuit breaking, fallback, admission failures, persistence metadata, and secret-leak checks. Stage I adds a validated model-version manifest and catalog that fails startup closed when configured models lack safe release metadata, an admin-only model inventory endpoint, readiness integration, and a deterministic golden-contract regression suite with an explicit baseline-update workflow. Stage J adds a GitHub Actions quality gate and an equivalent Windows-local runner: byte-compilation, Ruff static analysis, the full pytest suite, the fault matrix, the regression suite, and a check that committed baselines were not rewritten. Stage K adds bounded cost/latency reporting over persisted request logs (p50, p95, average, success/degraded/error rates, provider failure and fallback rates, cost per request, and cost per accepted result) plus an admin-protected Prometheus text endpoint fed by a process-local collector with bounded labels. Stage L adds a separate, read-only Streamlit operations dashboard that talks to the admin API over HTTP, with live/readiness status, windowed cost and latency reporting, provider inventory and health checks, filtered request history, model-version inventory, and a bounded Prometheus exposition viewer. Stage M adds a multi-stage Dockerfile with hardened API and dashboard targets, a PostgreSQL-backed Compose stack with migrations and health-gated startup, a secret-generating PowerShell demo with deterministic teardown, and an HTTP end-to-end verifier covering readiness, both business paths, authorization, failure handling, monitoring, metrics, history, model inventory, and the dashboard.
 >
-> Docker container execution was not possible on the implementation host because Docker Desktop, Podman, WSL, and a Docker daemon are not installed. Deployment artifacts are covered by contract tests, `docker compose config` runs automatically when a Docker CLI is available, and the same end-to-end verifier passed against the API and dashboard running natively. The first real image build and container run must be performed on a Docker-capable host.
+> Docker is not installed on the development host, so images were not built there. Deployment files are covered by contract tests, and `docker compose config` runs automatically when a Docker CLI is available. The images are built and run on Render (see [Live demo](#live-demo)), where the API, console and Help Desk containers run against PostgreSQL.
+
+
+## Live demo
+
+The whole system runs on [Render](https://render.com), built from this repository's [`render.yaml`](render.yaml):
+
+| Service | Address | What it is |
+|---|---|---|
+| Gateway API | https://failsafe-gateway-api.onrender.com | The middleware itself. It serves programs, not people: the address shows a short JSON overview, and [`/health/ready`](https://failsafe-gateway-api.onrender.com/health/ready) shows its readiness checks. Business endpoints require an API key. |
+| Operations console | https://failsafe-gateway-console.onrender.com | Monitoring and the browser test lab: failure scenarios, pytest suites, load bursts and live API checks. |
+| IT Help Desk | https://failsafe-servicedesk.onrender.com | An example application that uses the gateway to turn plain-language IT problems into structured tickets. |
+
+- **Passwords:** the console and the Help Desk each ask for a password, provided separately to reviewers.
+- **Wake-up:** free instances sleep after about 15 minutes idle. Open the API address first and allow 30–60 seconds for the first response.
+- **Help Desk tickets** are kept in a temporary file and are cleared whenever that service restarts.
+- **Live AI** comes from Groq (`llama-3.3-70b-versatile`) through the gateway's OpenAI-compatible provider. Every response states which provider answered and whether fallback was used.
+- **Test speed:** the full test suite takes much longer in the hosted console than on a laptop, because a free instance has a tenth of a CPU.
+
+### Deploying your own copy
+
+1. In Render choose **New → Blueprint**, select this repository, branch `main`, Blueprint path `render.yaml`.
+2. Enter the values Render asks for: `DASHBOARD_PASSWORD` (8+ characters), `SERVICEDESK_PASSWORD`, and optionally a Groq key as `OPENAI_API_KEY`. Without a key the gateway runs on its deterministic offline provider.
+3. Click **Apply**. Render creates the API, the console, the Help Desk and a PostgreSQL database, runs the migrations, and generates the API keys and passes them between the services itself. You never type an API key.
+
+If Render has to give the API a different address (for example, because the name is taken), set `DASHBOARD_API_BASE_URL` on the console and `SERVICEDESK_GATEWAY_URL` on the Help Desk to that address under each service's **Environment** tab.
 
 ---
 
